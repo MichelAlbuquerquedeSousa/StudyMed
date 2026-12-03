@@ -1,6 +1,6 @@
 /** Conversão entre as linhas do Postgres (snake_case) e os tipos do app. Funções puras e testadas. */
 import { DEFAULT_CATEGORIES } from "../categories";
-import type { Category, CategoryKey, DataSource, Exam, ExamTopic, Item, ItemKind, OccurrenceOverride, WeeklyRecurrence } from "../types";
+import type { Assessment, Category, CategoryKey, DataSource, Discipline, Exam, ExamTopic, Item, ItemKind, OccurrenceOverride, Semester, WeeklyRecurrence } from "../types";
 
 export interface ItemRow {
   id: string;
@@ -166,3 +166,86 @@ export function colorsFromCategories(categories: Category[]): Record<string, str
   }
   return out;
 }
+
+// ---------------- Desempenho ----------------
+
+export interface SemesterRow {
+  id: string;
+  name: string;
+  starts_on: string | null;
+  ends_on: string | null;
+}
+export interface DisciplineRow {
+  id: string;
+  semester_id: string;
+  name: string;
+  aliases: string[] | null;
+  passing_grade: number | string | null;
+  recovery_passing: number | string | null;
+  notes: string | null;
+}
+export interface AssessmentRow {
+  id: string;
+  discipline_id: string;
+  name: string;
+  unit: string | null;
+  weight: number | string | null;
+  max_grade: number | string;
+  grade: number | string | null;
+  graded_on: string | null;
+  is_recovery: boolean;
+  exam_id: string | null;
+  position: number;
+}
+
+/** Postgres "numeric" chega como texto pela API. */
+const num = (v: number | string | null | undefined) => (v === null || v === undefined || v === "" ? undefined : Number(v));
+
+export const semesterFromRow = (r: SemesterRow): Semester => ({ id: r.id, name: r.name, startsOn: opt(r.starts_on), endsOn: opt(r.ends_on) });
+export const semesterToRow = (s: Semester): SemesterRow => ({ id: s.id, name: s.name, starts_on: nul(s.startsOn), ends_on: nul(s.endsOn) });
+
+export const disciplineFromRow = (r: DisciplineRow): Discipline => ({
+  id: r.id,
+  semesterId: r.semester_id,
+  name: r.name,
+  aliases: r.aliases ?? [],
+  passingGrade: num(r.passing_grade),
+  recoveryPassing: num(r.recovery_passing),
+  notes: opt(r.notes),
+});
+export const disciplineToRow = (d: Discipline): DisciplineRow => ({
+  id: d.id,
+  semester_id: d.semesterId,
+  name: d.name,
+  aliases: d.aliases,
+  passing_grade: d.passingGrade ?? null,
+  recovery_passing: d.recoveryPassing ?? null,
+  notes: nul(d.notes),
+});
+
+export const assessmentFromRow = (r: AssessmentRow): Assessment => ({
+  id: r.id,
+  disciplineId: r.discipline_id,
+  name: r.name,
+  unit: opt(r.unit),
+  weight: num(r.weight),
+  maxGrade: num(r.max_grade) ?? 10,
+  grade: num(r.grade),
+  gradedOn: opt(r.graded_on),
+  isRecovery: r.is_recovery,
+  examId: opt(r.exam_id),
+  position: r.position,
+});
+export const assessmentToRow = (a: Assessment): AssessmentRow => ({
+  id: a.id,
+  discipline_id: a.disciplineId,
+  name: a.name,
+  unit: nul(a.unit),
+  weight: a.weight ?? null,
+  max_grade: a.maxGrade,
+  grade: a.grade ?? null,
+  graded_on: nul(a.gradedOn),
+  is_recovery: a.isRecovery,
+  exam_id: nul(a.examId),
+  position: a.position,
+});

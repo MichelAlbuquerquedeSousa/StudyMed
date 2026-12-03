@@ -1,8 +1,10 @@
 import clsx from "clsx";
 
 /** 16px evita o zoom automático do Safari no iPhone ao focar o campo. */
-export const fieldClass =
-  "w-full min-w-0 min-h-11 rounded-xl border border-line bg-surface-2 px-3 text-[16px] text-fg outline-none transition-colors focus:border-accent";
+/** Estilo do campo SEM largura (para combinar com w-20, w-auto…). */
+export const fieldBase =
+  "min-w-0 min-h-11 rounded-xl border border-line bg-surface-2 px-3 text-[16px] text-fg outline-none transition-colors focus:border-accent";
+export const fieldClass = `w-full ${fieldBase}`;
 
 export function Field({ label, hint, className, children }: { label: string; hint?: string; className?: string; children: React.ReactNode }) {
   return (

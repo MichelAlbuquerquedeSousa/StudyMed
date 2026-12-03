@@ -113,3 +113,54 @@ do $$ declare t0 timestamptz; t1 timestamptz; begin
   if t1 <= t0 then raise exception 'updated_at não mudou'; end if;
   raise notice 'ok - updated_at atualizado automaticamente';
 end $$;
+
+-- ================= Desempenho (0002) =================
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.exams (id, subject, title, date) values ('eeeeeeee-0000-0000-0000-000000000009', 'Pediatria', 'AIM 2', '2026-11-23');
+insert into public.semesters (id, name, starts_on, ends_on) values ('5e5e5e5e-0000-0000-0000-000000000001', '2026.2', '2026-08-03', '2027-01-08');
+insert into public.disciplines (id, semester_id, name, aliases, passing_grade, recovery_passing)
+  values ('d1d1d1d1-0000-0000-0000-000000000001', '5e5e5e5e-0000-0000-0000-000000000001', 'Pediatria', '{"Pediatria / Neonatologia","Ped"}', 7, 5);
+insert into public.assessments (discipline_id, name, weight, grade, exam_id)
+  values ('d1d1d1d1-0000-0000-0000-000000000001', 'AIM 2', 2, 8.5, 'eeeeeeee-0000-0000-0000-000000000009');
+
+do $$ begin
+  begin
+    insert into public.assessments (discipline_id, name, weight, grade, max_grade) values ('d1d1d1d1-0000-0000-0000-000000000001', 'x', 2, 11, 10);
+    raise exception 'aceitou nota acima da escala';
+  exception when check_violation then null; end;
+  begin
+    insert into public.disciplines (semester_id, name, passing_grade) values ('5e5e5e5e-0000-0000-0000-000000000001', 'y', 12);
+    raise exception 'aceitou média acima de 10';
+  exception when check_violation then null; end;
+  begin
+    insert into public.assessments (discipline_id, name, exam_id) values ('d1d1d1d1-0000-0000-0000-000000000001', 'dup', 'eeeeeeee-0000-0000-0000-000000000009');
+    raise exception 'aceitou a mesma prova em duas avaliações';
+  exception when unique_violation then null; end;
+  raise notice 'ok - desempenho: restrições (escala, média, prova única)';
+end $$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ declare n int; begin
+  select (select count(*) from public.semesters) + (select count(*) from public.disciplines) + (select count(*) from public.assessments) into n;
+  if n <> 0 then raise exception 'B enxergou % linhas de desempenho de A', n; end if;
+  begin
+    insert into public.disciplines (semester_id, name) values ('5e5e5e5e-0000-0000-0000-000000000001', 'invasão');
+    raise exception 'B anexou disciplina ao semestre de A';
+  exception when foreign_key_violation then null; end;
+  raise notice 'ok - desempenho: outra conta não lê nem anexa dados';
+end $$;
+
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+delete from public.exams where id = 'eeeeeeee-0000-0000-0000-000000000009';
+do $$ begin
+  if (select exam_id from public.assessments where name = 'AIM 2') is not null then raise exception 'vínculo não foi limpo'; end if;
+  if (select grade from public.assessments where name = 'AIM 2') <> 8.5 then raise exception 'nota perdida ao apagar a prova'; end if;
+  raise notice 'ok - desempenho: apagar a prova do calendário mantém a nota';
+end $$;
+delete from public.semesters where id = '5e5e5e5e-0000-0000-0000-000000000001';
+do $$ begin
+  if exists (select 1 from public.disciplines) or exists (select 1 from public.assessments) then raise exception 'cascata do semestre falhou'; end if;
+  raise notice 'ok - desempenho: apagar o semestre remove disciplinas e avaliações';
+end $$;

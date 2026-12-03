@@ -14,7 +14,7 @@ import * as repo from "@/lib/supabase/repo";
 import { STORE_KEY } from "@/lib/theme-script";
 import { clearOfflinePages, warmOfflinePages } from "@/lib/pwa-client";
 import { todayInTZ } from "@/lib/time";
-import type { CalendarEntry, Category, CategoryKey, Exam, Item, OccurrenceOverride } from "@/lib/types";
+import type { Assessment, CalendarEntry, Category, CategoryKey, Discipline, Exam, Item, OccurrenceOverride, Semester } from "@/lib/types";
 
 /**
  * Estado do app.
@@ -34,6 +34,11 @@ export interface AppState {
   overrides: OccurrenceOverride[];
   exams: Exam[];
   categories: Category[];
+  semesters: Semester[];
+  disciplines: Discipline[];
+  assessments: Assessment[];
+  /** false até a migração 0002 (Desempenho) ser aplicada no Supabase. */
+  performanceReady: boolean;
   pending: number;
   lastError: string | null;
   lastSyncedAt: number | null;
@@ -70,6 +75,14 @@ export interface AppState {
   deleteTopic: (examId: string, topicId: string) => void;
   moveTopic: (examId: string, from: number, to: number) => void;
 
+  saveSemester: (s: Omit<Semester, "id"> & { id?: string }) => string;
+  deleteSemester: (id: string) => void;
+  saveDiscipline: (d: Omit<Discipline, "id"> & { id?: string }) => string;
+  deleteDiscipline: (id: string) => void;
+  saveAssessments: (list: Assessment[]) => void;
+  deleteAssessment: (id: string) => void;
+  setGrade: (assessmentId: string, grade: number | undefined) => void;
+
   setCategoryColor: (key: CategoryKey, color: string) => void;
   resetCategoryColors: () => void;
 }
@@ -95,12 +108,12 @@ export const useApp = create<AppState>()(
     (set, get) => {
       /** Aplica a mudança na tela e grava no servidor; em caso de erro, avisa e recarrega. */
       const mutate = (optimistic: (s: AppState) => Partial<AppState>, remote: () => Promise<void>) => {
-        const { items, overrides, exams, categories } = get();
+        const { items, overrides, exams, categories, semesters, disciplines, assessments } = get();
         set((s) => ({ ...optimistic(s), pending: s.pending + 1 }));
         remote()
           .catch((e: Error) => {
             // Desfaz a mudança na tela: nada que não foi salvo deve parecer salvo.
-            set({ items, overrides, exams, categories, lastError: friendlyError(e.message) });
+            set({ items, overrides, exams, categories, semesters, disciplines, assessments, lastError: friendlyError(e.message) });
             refreshQueued = true;
           })
           .finally(() => {
@@ -121,6 +134,10 @@ export const useApp = create<AppState>()(
         overrides: [],
         exams: [],
         categories: DEFAULT_CATEGORIES,
+        semesters: [],
+        disciplines: [],
+        assessments: [],
+        performanceReady: true,
         pending: 0,
         lastError: null,
         lastSyncedAt: null,
@@ -139,7 +156,7 @@ export const useApp = create<AppState>()(
           }
           // Cache de outra conta: descarta.
           if (get().userId && get().userId !== user.id) {
-            set({ items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES });
+            set({ items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, semesters: [], disciplines: [], assessments: [] });
           }
           const hasCache = get().userId === user.id;
           set({ userId: user.id, email: user.email ?? null, status: "loading", ready: hasCache });
@@ -169,7 +186,7 @@ export const useApp = create<AppState>()(
         signOut: async () => {
           await supabase().auth.signOut();
           clearOfflinePages();
-          set({ userId: null, email: null, items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, ready: false, status: "idle" });
+          set({ userId: null, email: null, items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, semesters: [], disciplines: [], assessments: [], ready: false, status: "idle" });
           try {
             localStorage.removeItem(STORE_KEY);
           } catch {}
@@ -376,6 +393,63 @@ export const useApp = create<AppState>()(
           mutate((s) => ({ exams: updateExam(s.exams, examId, (e) => ({ ...e, topics })) }), () => repo.saveTopicOrder(supabase(), examId, topics));
         },
 
+        saveSemester: (data) => {
+          const semester: Semester = { ...data, id: data.id ?? newId() };
+          mutate(
+            (s) => ({ semesters: [...s.semesters.filter((x) => x.id !== semester.id), semester] }),
+            () => repo.upsertSemester(supabase(), semester),
+          );
+          return semester.id;
+        },
+
+        deleteSemester: (id) => {
+          const discIds = new Set(get().disciplines.filter((d) => d.semesterId === id).map((d) => d.id));
+          mutate(
+            (s) => ({
+              semesters: s.semesters.filter((x) => x.id !== id),
+              disciplines: s.disciplines.filter((d) => d.semesterId !== id),
+              assessments: s.assessments.filter((a) => !discIds.has(a.disciplineId)),
+            }),
+            () => repo.deleteSemester(supabase(), id),
+          );
+        },
+
+        saveDiscipline: (data) => {
+          const discipline: Discipline = { ...data, id: data.id ?? newId() };
+          mutate(
+            (s) => ({ disciplines: [...s.disciplines.filter((x) => x.id !== discipline.id), discipline] }),
+            () => repo.upsertDiscipline(supabase(), discipline),
+          );
+          return discipline.id;
+        },
+
+        deleteDiscipline: (id) =>
+          mutate(
+            (s) => ({ disciplines: s.disciplines.filter((d) => d.id !== id), assessments: s.assessments.filter((a) => a.disciplineId !== id) }),
+            () => repo.deleteDiscipline(supabase(), id),
+          ),
+
+        saveAssessments: (list) => {
+          const ids = new Set(list.map((a) => a.id));
+          mutate(
+            (s) => ({ assessments: [...s.assessments.filter((a) => !ids.has(a.id)), ...list] }),
+            () => repo.upsertAssessments(supabase(), list),
+          );
+        },
+
+        deleteAssessment: (id) =>
+          mutate((s) => ({ assessments: s.assessments.filter((a) => a.id !== id) }), () => repo.deleteAssessment(supabase(), id)),
+
+        setGrade: (assessmentId, grade) => {
+          const current = get().assessments.find((a) => a.id === assessmentId);
+          if (!current) return;
+          const next: Assessment = { ...current, grade, gradedOn: grade === undefined ? undefined : todayInTZ() };
+          mutate(
+            (s) => ({ assessments: s.assessments.map((a) => (a.id === assessmentId ? next : a)) }),
+            () => repo.upsertAssessments(supabase(), [next]),
+          );
+        },
+
         setCategoryColor: (key, color) => {
           set((s) => ({ categories: s.categories.map((c) => (c.key === key ? { ...c, color } : c)) }));
           // O seletor de cor dispara muitas mudanças seguidas: grava só a última.
@@ -394,7 +468,16 @@ export const useApp = create<AppState>()(
       name: STORE_KEY,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: ({ userId, items, overrides, exams, categories }) => ({ userId, items, overrides, exams, categories }),
+      partialize: ({ userId, items, overrides, exams, categories, semesters, disciplines, assessments }) => ({
+        userId,
+        items,
+        overrides,
+        exams,
+        categories,
+        semesters,
+        disciplines,
+        assessments,
+      }),
     },
   ),
 );

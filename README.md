@@ -3,7 +3,7 @@
 Planner acadêmico pessoal (PWA) para a rotina da faculdade de Medicina.
 Next.js 16 · TypeScript · Tailwind CSS 4 · Supabase (a partir da Etapa 2).
 
-> **Versão 1 completa (Etapas 1 a 5).** Os dados ficam no Supabase,
+> **Versão 1 completa (Etapas 1 a 5) + Desempenho Acadêmico (em andamento).** Os dados ficam no Supabase,
 > protegidos por RLS, e sincronizam entre computador, iPhone e tablet.
 > Configuração passo a passo: [`docs/CONFIGURACAO-SUPABASE.md`](docs/CONFIGURACAO-SUPABASE.md).
 > Publicar e instalar no iPhone/tablet: [`docs/PUBLICAR-E-INSTALAR.md`](docs/PUBLICAR-E-INSTALAR.md).
@@ -33,6 +33,17 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+## Desempenho Acadêmico (P1–P3)
+
+- Aba **Notas** dentro de Provas: semestres, disciplinas e avaliações com **valor em pontos**
+  digitado por você (ex.: 3 AIMs valendo 6 ⇒ 2 cada, com o atalho "Grupo").
+- Cálculo automático: pontos, média parcial/final, situação, **quanto falta** para a média de
+  aprovação e para uma meta escolhida ("Quero fechar com 8"), recuperação "(média + nota) ÷ 2".
+- As **provas do calendário** viram avaliações sem cadastro duplicado; lançar a nota (inclusive na
+  tela da prova) marca a prova como realizada.
+- Requer a migração `supabase/migrations/0002_desempenho.sql`.
+- Motor de cálculo em `src/lib/grades.ts` (testes em `tests/grades.test.ts`).
 
 ## Etapa 5
 

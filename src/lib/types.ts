@@ -86,3 +86,40 @@ export interface CalendarEntry {
   originalDate?: ISODate;
   source: DataSource;
 }
+
+// ---------------- Desempenho Acadêmico ----------------
+
+export interface Semester {
+  id: string;
+  name: string; // "2026.2"
+  startsOn?: ISODate;
+  endsOn?: ISODate;
+}
+
+export interface Discipline {
+  id: string;
+  semesterId: string;
+  name: string;
+  /** Outros nomes usados no calendário ("Pediatria / Neonatologia", "Ped"). */
+  aliases: string[];
+  /** Média para aprovação (0–10). */
+  passingGrade?: number;
+  /** Média mínima após recuperação: (média + recuperação)/2 ≥ valor. Ausente = sem recuperação. */
+  recoveryPassing?: number;
+  notes?: string;
+}
+
+export interface Assessment {
+  id: string;
+  disciplineId: string;
+  name: string;
+  unit?: string;
+  /** Valor em pontos dentro do total da disciplina; ausente = não informado. */
+  weight?: number;
+  maxGrade: number;
+  grade?: number;
+  gradedOn?: ISODate;
+  isRecovery: boolean;
+  examId?: string;
+  position: number;
+}

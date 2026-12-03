@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { ChevronDown, Clock, GraduationCap, MapPin, Plus } from "lucide-react";
 import { useUI } from "@/store/ui-store";
+import { ProvasTabs } from "../performance/shared";
 import { countdownLabel, daysUntil, pastExams, topicProgress, upcomingExams, urgency } from "@/lib/exams";
 import { capitalize, formatLongDate, type ISODate } from "@/lib/time";
 import type { Exam } from "@/lib/types";
@@ -26,6 +27,7 @@ export function ExamsView() {
 
   return (
     <div>
+      <ProvasTabs active="provas" />
       <PageHeader
         title="Provas"
         subtitle="Próximas avaliações em ordem cronológica"

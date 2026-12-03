@@ -12,6 +12,7 @@ import { capitalize, formatLongDate } from "@/lib/time";
 import type { ExamTopic } from "@/lib/types";
 import { useApp } from "@/store/app-store";
 import { useUI } from "@/store/ui-store";
+import { ExamGradeCard } from "../performance/exam-grade-card";
 import { useRouter } from "next/navigation";
 import { useNow } from "@/store/use-now";
 import { Card, EmptyState } from "../ui/card";
@@ -171,6 +172,7 @@ export function ExamDetail({ id }: { id: string }) {
         </Card>
 
         <aside className="space-y-5">
+          <ExamGradeCard exam={exam} today={now.today} />
           {exam.notes && (
             <Card>
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">

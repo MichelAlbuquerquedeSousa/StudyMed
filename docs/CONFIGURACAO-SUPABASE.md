@@ -17,6 +17,12 @@ npm run check:supabase
 Ele confirma que o cadastro público está desativado, que cada tabela existe e que um visitante
 sem login não lê nem grava nada.
 
+### 1b. Desempenho Acadêmico (notas)
+Do mesmo jeito, rode **também** [`supabase/migrations/0002_desempenho.sql`](../supabase/migrations/0002_desempenho.sql)
+(SQL Editor → New query → colar → Run). Ele só acrescenta as tabelas de semestres, disciplinas
+e avaliações; nada do que já existe é alterado. Enquanto não for rodado, a aba **Notas** mostra
+um aviso e o resto do app funciona normalmente.
+
 ## 2. Criar a sua conta
 
 Como o cadastro público está desativado, a conta é criada pelo painel:

@@ -4,7 +4,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppData } from "@/data/mock";
-import type { Category, Exam, ExamTopic, Item, OccurrenceOverride } from "../types";
+import type { Assessment, Category, Discipline, Exam, ExamTopic, Item, OccurrenceOverride, Semester } from "../types";
 import {
   categoriesFromColors,
   colorsFromCategories,
@@ -19,6 +19,15 @@ import {
   type ItemRow,
   type OccurrenceRow,
   type TopicRow,
+  assessmentFromRow,
+  assessmentToRow,
+  disciplineFromRow,
+  disciplineToRow,
+  semesterFromRow,
+  semesterToRow,
+  type AssessmentRow,
+  type DisciplineRow,
+  type SemesterRow,
 } from "./mappers";
 
 type SB = SupabaseClient;
@@ -30,22 +39,59 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 
 export interface RemoteData extends AppData {
   categories: Category[];
+  semesters: Semester[];
+  disciplines: Discipline[];
+  assessments: Assessment[];
+  /** false enquanto a migração 0002 (Desempenho) não tiver sido rodada no Supabase. */
+  performanceReady: boolean;
 }
 
+const missingTable = (e: { code?: string; message?: string } | null) => Boolean(e && (e.code === "PGRST205" || /schema cache|does not exist/i.test(e.message ?? "")));
+
 export async function fetchAll(sb: SB): Promise<RemoteData> {
-  const [items, occ, exams, topics, settings] = await Promise.all([
+  const [items, occ, exams, topics, settings, sems, discs, asses] = await Promise.all([
     sb.from("items").select("id,kind,title,category,date,start_time,end_time,location,notes,recurrence,done_at,source,import_batch_id"),
     sb.from("item_occurrences").select("item_id,occurrence_date,done,cancelled,move_date,move_start_time,move_end_time"),
     sb.from("exams").select("id,subject,title,date,start_time,location,notes,source,import_batch_id"),
     sb.from("exam_topics").select("id,exam_id,title,done,position"),
     sb.from("user_settings").select("category_colors").maybeSingle(),
+    sb.from("semesters").select("id,name,starts_on,ends_on"),
+    sb.from("disciplines").select("id,semester_id,name,aliases,passing_grade,recovery_passing,notes"),
+    sb.from("assessments").select("id,discipline_id,name,unit,weight,max_grade,grade,graded_on,is_recovery,exam_id,position"),
   ]);
+  // As tabelas de Desempenho são opcionais até a migração 0002 ser aplicada: o resto do app continua funcionando.
+  const performanceReady = ![sems, discs, asses].some((r) => missingTable(r.error));
   return {
     items: (check(items) as ItemRow[]).map(itemFromRow),
     overrides: (check(occ) as OccurrenceRow[]).map(occurrenceFromRow),
     exams: examsFromRows(check(exams) as ExamRow[], check(topics) as TopicRow[]),
     categories: categoriesFromColors((check(settings) as { category_colors: Record<string, string> } | null)?.category_colors),
+    semesters: performanceReady ? (check(sems) as SemesterRow[]).map(semesterFromRow) : [],
+    disciplines: performanceReady ? (check(discs) as DisciplineRow[]).map(disciplineFromRow) : [],
+    assessments: performanceReady ? (check(asses) as AssessmentRow[]).map(assessmentFromRow) : [],
+    performanceReady,
   };
+}
+
+// ---------------- Desempenho ----------------
+
+export async function upsertSemester(sb: SB, s: Semester) {
+  check(await sb.from("semesters").upsert(semesterToRow(s)));
+}
+export async function deleteSemester(sb: SB, id: string) {
+  check(await sb.from("semesters").delete().eq("id", id));
+}
+export async function upsertDiscipline(sb: SB, d: Discipline) {
+  check(await sb.from("disciplines").upsert(disciplineToRow(d)));
+}
+export async function deleteDiscipline(sb: SB, id: string) {
+  check(await sb.from("disciplines").delete().eq("id", id));
+}
+export async function upsertAssessments(sb: SB, list: Assessment[]) {
+  if (list.length) check(await sb.from("assessments").upsert(list.map(assessmentToRow)));
+}
+export async function deleteAssessment(sb: SB, id: string) {
+  check(await sb.from("assessments").delete().eq("id", id));
 }
 
 export async function upsertItem(sb: SB, item: Item) {
