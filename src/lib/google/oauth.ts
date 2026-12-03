@@ -8,10 +8,19 @@ export interface GoogleEnv {
   clientSecret: string;
 }
 
+/** Tolera espaços, quebras de linha e aspas coladas junto com o valor na Vercel. */
+const clean = (v?: string) => v?.trim().replace(/^["']|["']$/g, "").trim() || undefined;
+
+/** O ID do cliente OAuth tem o formato "123456789012-abc….apps.googleusercontent.com". */
+export const clientIdLooksValid = (id: string) => /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id);
+
+/** Começo do ID (número do projeto), para conferir com o Google Cloud. O ID do cliente não é segredo. */
+export const clientIdHint = (id: string) => (id.length > 16 ? `${id.slice(0, 14)}…${id.slice(-27)}` : id);
+
 /** null quando o Google ainda não foi configurado (variáveis ausentes na Vercel/.env.local). */
 export function googleEnv(): GoogleEnv | null {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = clean(process.env.GOOGLE_CLIENT_ID);
+  const clientSecret = clean(process.env.GOOGLE_CLIENT_SECRET);
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 

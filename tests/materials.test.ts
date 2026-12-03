@@ -119,3 +119,17 @@ describe("servidor", () => {
     expect(r[2]).toMatchObject({ id: "TRASH", missing: true });
   });
 });
+
+describe("variáveis do Google", () => {
+  it("ignora espaços/aspas coladas e reconhece o formato do ID do cliente", async () => {
+    const { googleEnv, clientIdLooksValid, clientIdHint } = await import("@/lib/google/oauth");
+    process.env.GOOGLE_CLIENT_ID = ' "123456789012-abc123def.apps.googleusercontent.com"\n';
+    process.env.GOOGLE_CLIENT_SECRET = "GOCSPX-x ";
+    expect(googleEnv()).toEqual({ clientId: "123456789012-abc123def.apps.googleusercontent.com", clientSecret: "GOCSPX-x" });
+    expect(clientIdLooksValid("123456789012-abc123def.apps.googleusercontent.com")).toBe(true);
+    expect(clientIdLooksValid("GOCSPX-abc")).toBe(false);
+    expect(clientIdHint("123456789012-abc123def.apps.googleusercontent.com")).toBe("123456789012-a…c123def.apps.googleusercontent.com");
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+  });
+});

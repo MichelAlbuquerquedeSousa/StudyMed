@@ -9,6 +9,7 @@ export interface DriveStatus {
   connected: boolean;
   tableMissing: boolean;
   email: string | null;
+  clientId?: { hint: string; valid: boolean } | null;
 }
 
 export interface DriveItem {

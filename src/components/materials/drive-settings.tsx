@@ -93,10 +93,22 @@ export function DriveSettings() {
           </SecondaryButton>
         </div>
       ) : (
-        // Navegação completa de propósito: a rota redireciona para a tela de consentimento do Google.
-        <a href="/api/google/connect" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 font-medium text-accent-fg">
-          <HardDrive className="size-4" /> Conectar Google Drive
-        </a>
+        <div className="space-y-2">
+          {/* Navegação completa de propósito: a rota redireciona para a tela de consentimento do Google. */}
+          <a href="/api/google/connect" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 font-medium text-accent-fg">
+            <HardDrive className="size-4" /> Conectar Google Drive
+          </a>
+          {status.clientId && (
+            <p className="text-xs break-all text-muted">
+              ID do cliente em uso: <code>{status.clientId.hint}</code>
+              {!status.clientId.valid && (
+                <strong className="mt-1 block font-medium text-fg">
+                  Este valor não tem o formato de um ID do cliente (número-código.apps.googleusercontent.com). Confira GOOGLE_CLIENT_ID na Vercel.
+                </strong>
+              )}
+            </p>
+          )}
+        </div>
       )}
 
       {driveReady && (
