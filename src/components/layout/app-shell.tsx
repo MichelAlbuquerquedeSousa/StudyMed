@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       {/* Barra lateral: tablet e desktop */}
-      <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface/70 px-3 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 backdrop-blur md:flex md:w-20 xl:w-64 xl:px-4">
+      <aside className="sticky top-0 hidden print:!hidden h-dvh shrink-0 flex-col border-r border-line bg-surface/70 px-3 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 backdrop-blur md:flex md:w-20 xl:w-64 xl:px-4">
         <Link href="/" className="mb-8 flex items-center gap-2.5 px-2 xl:px-3">
           <Logo />
           <span className="hidden font-display text-xl font-medium tracking-tight xl:inline">
@@ -96,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         type="button"
         onClick={() => openQuickAdd()}
         aria-label="Nova atividade"
-        className="fixed right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 grid size-14 place-items-center rounded-full bg-accent text-accent-fg shadow-[0_10px_30px_-8px_rgb(184_67_111/0.6)] transition-transform active:scale-95 md:bottom-8 md:right-8 xl:hidden"
+        className="print:hidden fixed right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 grid size-14 place-items-center rounded-full bg-accent text-accent-fg shadow-[0_10px_30px_-8px_rgb(184_67_111/0.6)] transition-transform active:scale-95 md:bottom-8 md:right-8 xl:hidden"
       >
         <Plus className="size-7" strokeWidth={2.2} />
       </button>
@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Barra inferior: celular */}
       <nav
         aria-label="Principal"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 backdrop-blur-lg md:hidden"
+        className="pb-safe print:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 backdrop-blur-lg md:hidden"
       >
         <Suspense fallback={<BottomNav pathname={null} />}>
           <LiveNav Component={BottomNav} />
@@ -124,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 function DemoBanner() {
   const clearDemo = useApp((s) => s.clearDemo);
   return (
-    <div className="border-b border-[color-mix(in_oklab,var(--cat-pessoal)_70%,var(--border))] bg-[color-mix(in_oklab,var(--cat-pessoal)_35%,var(--surface))] text-sm dark:bg-[color-mix(in_oklab,var(--cat-pessoal)_12%,var(--surface))]">
+    <div className="print:hidden border-b border-[color-mix(in_oklab,var(--cat-pessoal)_70%,var(--border))] bg-[color-mix(in_oklab,var(--cat-pessoal)_35%,var(--surface))] text-sm dark:bg-[color-mix(in_oklab,var(--cat-pessoal)_12%,var(--surface))]">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 sm:px-6 lg:px-10">
         <Sparkles className="size-4 shrink-0" />
         <p className="min-w-0 flex-1">

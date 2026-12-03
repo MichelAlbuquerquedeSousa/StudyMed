@@ -98,3 +98,72 @@ describe("cálculo por disciplina e conversão do banco", () => {
     expect(assessmentFromRow({ ...assessmentToRow(a), weight: "2.000", grade: "8.50", max_grade: "10.00" })).toEqual({ ...a, unit: undefined });
   });
 });
+
+import { bestAssessments, evolution, orderedSemesters, semesterSummary } from "@/lib/performance";
+
+describe("painel, comparativo e relatório", () => {
+  const a = (id: string, discipline: string, name: string, weight: number | undefined, grade: number | undefined, gradedOn?: string, extra: Partial<Assessment> = {}): Assessment => ({
+    id,
+    disciplineId: discipline,
+    name,
+    weight,
+    maxGrade: 10,
+    grade,
+    gradedOn,
+    isRecovery: false,
+    position: Number(id.replace(/\D/g, "")) || 0,
+    ...extra,
+  });
+  const list: Assessment[] = [
+    a("a1", "d1", "AIM 1", 2, 8, "2026-09-10"),
+    a("a2", "d1", "AIM 2", 2, 6, "2026-11-23"),
+    a("a3", "d1", "AIM 3", 2, undefined),
+    a("a4", "d1", "OSCE", 2, undefined),
+    a("a5", "d1", "Extensão", 2, undefined),
+    a("a6", "d1", "NAF", undefined, undefined, undefined, { isRecovery: true }),
+    a("b1", "d2", "AIM 1", 5, 9, "2026-10-01"),
+    a("b2", "d2", "AIM 2", 5, 8, "2026-12-01"),
+    a("c1", "d3", "Trabalho", 2, 1.8, "2026-10-01", { maxGrade: 2 }),
+  ];
+  const d3: Discipline = { id: "d3", semesterId: "s2", name: "Urologia", aliases: [], passingGrade: 7 };
+  const nef: Discipline = { ...nefro, passingGrade: 7 };
+
+  it("evolução: média parcial depois de cada nota, em ordem de data", () => {
+    expect(evolution(ped, list).map((p) => [p.date, p.assessment, p.partialAverage])).toEqual([
+      ["2026-09-10", "AIM 1", 8],
+      ["2026-11-23", "AIM 2", 7],
+    ]);
+  });
+
+  it("resumo do semestre usa só o que foi registrado", () => {
+    const s = semesterSummary(sem, [ped, nef, d3], list);
+    expect(s.disciplines.map((x) => [x.discipline.name, x.average, x.isFinal, x.result.status])).toEqual([
+      ["Nefrologia", 8.5, true, "aprovada"],
+      ["Pediatria", 7, false, "em-andamento"],
+      ["Urologia", 9, true, "aprovada"], // única avaliação já lançada: completa (valores ≠ 10 só geram aviso)
+    ]);
+    expect(s).toMatchObject({ average: 8.17, allFinal: false, approved: 2, graded: 5, pending: 3 });
+  });
+
+  it("média do semestre não arredonda duas vezes", () => {
+    // Pediatria parcial = 4,6/6·10 = 7,666…; Nefrologia = 9 ⇒ 8,333… (e não 8,34)
+    const two = [a("p1", "d1", "A", 2, 8, "2026-09-10"), a("p2", "d1", "B", 2, 6, "2026-09-11"), a("p3", "d1", "C", 2, 9, "2026-09-12"), a("p4", "d1", "D", 4, undefined), a("n1", "d2", "A", 10, 9, "2026-09-12")];
+    expect(semesterSummary(sem, [ped, nef], two).average).toBe(8.33);
+  });
+
+  it("semestre sem notas não inventa média", () => {
+    expect(semesterSummary(old, [ped], list)).toMatchObject({ average: null, graded: 0, approved: 0 });
+  });
+
+  it("melhores avaliações comparam na escala 0–10", () => {
+    expect(bestAssessments(sem, [ped, nef, d3], list, 3).map((b) => `${b.discipline} ${b.assessment} ${b.normalized}`)).toEqual([
+      "Nefrologia AIM 1 9",
+      "Urologia Trabalho 9",
+      "Nefrologia AIM 2 8",
+    ]);
+  });
+
+  it("ordena semestres cronologicamente", () => {
+    expect(orderedSemesters([sem, old]).map((s) => s.name)).toEqual(["2026.1", "2026.2"]);
+  });
+});

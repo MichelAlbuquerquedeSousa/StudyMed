@@ -85,7 +85,7 @@ export function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
   return (
-    <div role="status" className="border-b border-line bg-surface-2 text-sm">
+    <div role="status" className="border-b border-line bg-surface-2 text-sm print:hidden">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 sm:px-6 lg:px-10">
         <CloudOff className="size-4 shrink-0 text-muted" />
         <p className="min-w-0 flex-1">

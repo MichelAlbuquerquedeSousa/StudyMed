@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, ArrowLeft, CalendarCheck2, CalendarPlus, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { evaluate, parseGrade, splitWeight } from "@/lib/grades";
-import { disciplineResult, suggestFromExams, toComponents, toRules } from "@/lib/performance";
+import { disciplineResult, evolution, suggestFromExams, toComponents, toRules } from "@/lib/performance";
 import { formatShortDate, formatWeekdayShort } from "@/lib/time";
 import type { Assessment, Discipline } from "@/lib/types";
 import { newId, useApp } from "@/store/app-store";
@@ -16,6 +16,8 @@ import { catVar } from "../ui/icons";
 import { ProgressRing } from "../ui/progress";
 import { Sheet } from "../ui/sheet";
 import { DisciplineSheet } from "./forms";
+import { Simulator } from "./simulator";
+import { LineChart, shortDate } from "./charts";
 import { fmt, GradeInput, StatusChip } from "./shared";
 
 export function DisciplineView({ id }: { id: string }) {
@@ -94,6 +96,8 @@ export function DisciplineView({ id }: { id: string }) {
       </header>
 
       <Summary discipline={discipline} list={list} />
+      <Simulator discipline={discipline} list={list} />
+      <Evolution discipline={discipline} />
 
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -398,5 +402,23 @@ function BackLink() {
     <Link href="/provas/notas" className="inline-flex min-h-10 items-center gap-1.5 rounded-full pr-3 text-sm font-medium text-muted hover:text-fg">
       <ArrowLeft className="size-4" /> Notas
     </Link>
+  );
+}
+
+/** Evolução da média parcial a cada nota lançada (só aparece com pelo menos duas notas datadas). */
+function Evolution({ discipline }: { discipline: Discipline }) {
+  const assessments = useApp((s) => s.assessments);
+  const points = evolution(discipline, assessments);
+  if (points.length < 2) return null;
+  return (
+    <Card>
+      <h2 className="mb-1 font-semibold">Evolução da média parcial</h2>
+      <p className="mb-3 text-xs text-muted">Média depois de cada nota lançada{discipline.passingGrade !== undefined ? ` · tracejado: média para aprovação (${fmt(discipline.passingGrade)})` : ""}.</p>
+      <LineChart
+        label={`Evolução da média de ${discipline.name}`}
+        reference={discipline.passingGrade}
+        points={points.map((p) => ({ x: shortDate(p.date), y: p.partialAverage, detail: `após ${p.assessment} (nota ${fmt(p.grade)})` }))}
+      />
+    </Card>
   );
 }

@@ -22,6 +22,7 @@
   --accent-fg: #ffffff;
   --accent-soft: #f8bbd0;
   --ink: #2b2330; /* texto sobre fundos pastel */
+  --chart-data: #b8436f; /* cor única de dados nos gráficos (validada: contraste ≥ 3:1) */
   --shadow: 0 1px 2px rgb(43 35 48 / 0.04), 0 6px 20px -8px rgb(43 35 48 / 0.10);
   color-scheme: light;
 }
@@ -36,6 +37,7 @@
   --accent: #f8bbd0;
   --accent-fg: #2b2330;
   --accent-soft: #5a3446;
+  --chart-data: #e86f9c;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -10px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
@@ -53,6 +55,7 @@
   --color-ink: var(--ink);
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --color-chart: var(--chart-data);
   --shadow-soft: var(--shadow);
   --radius-card: 1.25rem;
 }
@@ -144,4 +147,15 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* Impressão (relatório do semestre): papel branco, sem sombras */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    box-shadow: none !important;
+  }
 }

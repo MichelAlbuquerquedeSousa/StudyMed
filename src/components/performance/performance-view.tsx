@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CalendarClock, ChevronRight, Database, GraduationCap, Pencil, Plus } from "lucide-react";
+import { BarChart3, CalendarClock, ChevronRight, Database, FileText, GraduationCap, Pencil, Plus } from "lucide-react";
+import { BarList } from "./charts";
 import { currentSemester, disciplineResult, unlinkedExams } from "@/lib/performance";
 import { formatShortDate, formatWeekdayShort } from "@/lib/time";
 import type { Discipline, Exam } from "@/lib/types";
@@ -141,6 +142,36 @@ function Overview({ today }: { today: string }) {
           ))}
         </ul>
       )}
+      {mine.some((d) => results.get(d.id)!.partialAverage !== null) && (
+        <Card>
+          <h2 className="mb-4 font-semibold">Médias do semestre</h2>
+          <BarList
+            label="Média atual de cada disciplina"
+            reference={sharedPassing(mine)}
+            referenceLabel={sharedPassing(mine) !== undefined ? `média para aprovação (${fmt(sharedPassing(mine))})` : undefined}
+            data={mine.map((d) => {
+              const r = results.get(d.id)!;
+              return {
+                key: d.id,
+                label: d.name,
+                value: r.finalAverage ?? r.partialAverage,
+                href: `/provas/notas/${d.id}`,
+                detail: r.partialAverage === null ? "sem notas lançadas" : `${r.finalAverage !== null ? "média final" : "média parcial"} · ${fmt(r.earned)} de ${fmt(r.totalWeight)} pontos`,
+              };
+            })}
+          />
+        </Card>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/provas/notas/relatorio/${semester.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium hover:bg-surface-2">
+          <FileText className="size-4" /> Relatório do semestre
+        </Link>
+        <Link href="/provas/notas/comparativo" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium hover:bg-surface-2">
+          <BarChart3 className="size-4" /> Comparativo entre semestres
+        </Link>
+      </div>
+
       {pendingExams.length > 0 && <PendingExams items={pendingExams} disciplines={mine} />}
 
       {sheet === "novo-semestre" && <SemesterSheet today={today} onClose={() => setSheet(null)} onSaved={setPicked} />}
@@ -242,4 +273,10 @@ function PendingExams({ items, disciplines }: { items: { exam: Exam; discipline?
       </ul>
     </Card>
   );
+}
+
+/** Linha de referência só quando todas as disciplinas têm a mesma média de aprovação. */
+function sharedPassing(list: Discipline[]): number | undefined {
+  const values = [...new Set(list.map((d) => d.passingGrade))];
+  return values.length === 1 && values[0] !== undefined ? values[0] : undefined;
 }

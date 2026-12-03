@@ -34,7 +34,7 @@ npm run typecheck
 npm run build
 ```
 
-## Desempenho Acadêmico (P1–P3)
+## Desempenho Acadêmico
 
 - Aba **Notas** dentro de Provas: semestres, disciplinas e avaliações com **valor em pontos**
   digitado por você (ex.: 3 AIMs valendo 6 ⇒ 2 cada, com o atalho "Grupo").
@@ -42,6 +42,10 @@ npm run build
   aprovação e para uma meta escolhida ("Quero fechar com 8"), recuperação "(média + nota) ÷ 2".
 - As **provas do calendário** viram avaliações sem cadastro duplicado; lançar a nota (inclusive na
   tela da prova) marca a prova como realizada.
+- **Simulador** (não grava): notas hipotéticas nas avaliações que faltam, com atalhos "todas com 7".
+- **Painel**: médias do semestre em gráfico, evolução da média de cada disciplina, comparativo entre
+  semestres (gráfico + tabela) e **relatório do semestre** pronto para imprimir ou salvar em PDF —
+  tudo calculado só com as notas registradas.
 - Requer a migração `supabase/migrations/0002_desempenho.sql`.
 - Motor de cálculo em `src/lib/grades.ts` (testes em `tests/grades.test.ts`).
 

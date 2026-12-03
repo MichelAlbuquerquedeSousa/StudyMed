@@ -91,3 +91,95 @@ export function suggestSemesterName(today: ISODate): string {
   const m = Number(today.slice(5, 7));
   return `${y}.${m >= 7 ? 2 : 1}`;
 }
+
+// ---------------- Painel, comparativo e relatório (somente dados registrados) ----------------
+
+export interface EvolutionPoint {
+  date: ISODate;
+  assessment: string;
+  grade: number;
+  maxGrade: number;
+  /** Média parcial (0–10) depois desta nota. */
+  partialAverage: number;
+}
+
+/** Média parcial após cada nota lançada (em ordem de data de lançamento). Ignora recuperação e notas sem data. */
+export function evolution(d: Discipline, assessments: Assessment[]): EvolutionPoint[] {
+  const mine = assessments.filter((a) => a.disciplineId === d.id && !a.isRecovery && a.grade !== undefined && a.gradedOn && a.weight !== undefined);
+  const ordered = [...mine].sort((a, b) => a.gradedOn!.localeCompare(b.gradedOn!) || a.position - b.position);
+  const out: EvolutionPoint[] = [];
+  let earned = 0;
+  let weight = 0;
+  for (const a of ordered) {
+    earned += (a.grade! / a.maxGrade) * a.weight!;
+    weight += a.weight!;
+    out.push({ date: a.gradedOn!, assessment: a.name, grade: a.grade!, maxGrade: a.maxGrade, partialAverage: Math.round(((earned * 10) / weight) * 100) / 100 });
+  }
+  return out;
+}
+
+export interface DisciplineSummary {
+  discipline: Discipline;
+  result: Result;
+  /** Média que representa a disciplina agora: final se completa; senão parcial; null se nada lançado. */
+  average: number | null;
+  isFinal: boolean;
+}
+
+export interface SemesterSummary {
+  semester: Semester;
+  disciplines: DisciplineSummary[];
+  /** Média simples das médias das disciplinas com nota (null se nenhuma). */
+  average: number | null;
+  /** true quando todas as disciplinas consideradas têm média final. */
+  allFinal: boolean;
+  approved: number;
+  graded: number;
+  pending: number;
+}
+
+export function semesterSummary(s: Semester, disciplines: Discipline[], assessments: Assessment[]): SemesterSummary {
+  const mine = disciplines.filter((d) => d.semesterId === s.id).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const list: DisciplineSummary[] = mine.map((d) => {
+    const result = disciplineResult(d, assessments);
+    return { discipline: d, result, average: result.finalAverage ?? result.partialAverage, isFinal: result.finalAverage !== null };
+  });
+  const withAvg = list.filter((x) => x.average !== null);
+  // Média do semestre a partir dos valores sem arredondamento (evita arredondar duas vezes).
+  const exact = (x: DisciplineSummary) => (x.isFinal ? (x.result.earned * 10) / x.result.totalWeight : (x.result.earned * 10) / x.result.gradedWeight);
+  const ids = new Set(mine.map((d) => d.id));
+  const own = assessments.filter((a) => ids.has(a.disciplineId));
+  return {
+    semester: s,
+    disciplines: list,
+    average: withAvg.length ? Math.round((withAvg.reduce((sum, x) => sum + exact(x), 0) / withAvg.length) * 100) / 100 : null,
+    allFinal: withAvg.length > 0 && withAvg.length === list.length && withAvg.every((x) => x.isFinal),
+    approved: list.filter((x) => x.result.status === "aprovada").length,
+    graded: own.filter((a) => a.grade !== undefined).length,
+    pending: own.filter((a) => a.grade === undefined && !a.isRecovery).length,
+  };
+}
+
+export interface BestAssessment {
+  discipline: string;
+  assessment: string;
+  grade: number;
+  maxGrade: number;
+  /** Nota na escala 0–10, para comparar avaliações de escalas diferentes. */
+  normalized: number;
+}
+
+/** Avaliações com maior nota proporcional (empates: ordem alfabética). */
+export function bestAssessments(s: Semester, disciplines: Discipline[], assessments: Assessment[], limit = 5): BestAssessment[] {
+  const byId = new Map(disciplines.filter((d) => d.semesterId === s.id).map((d) => [d.id, d]));
+  return assessments
+    .filter((a) => byId.has(a.disciplineId) && a.grade !== undefined)
+    .map((a) => ({ discipline: byId.get(a.disciplineId)!.name, assessment: a.name, grade: a.grade!, maxGrade: a.maxGrade, normalized: Math.round((a.grade! / a.maxGrade) * 1000) / 100 }))
+    .sort((a, b) => b.normalized - a.normalized || a.discipline.localeCompare(b.discipline, "pt-BR") || a.assessment.localeCompare(b.assessment, "pt-BR"))
+    .slice(0, limit);
+}
+
+/** Semestres em ordem cronológica (pelo início; sem data, pelo nome). */
+export function orderedSemesters(semesters: Semester[]): Semester[] {
+  return [...semesters].sort((a, b) => (a.startsOn ?? a.name).localeCompare(b.startsOn ?? b.name) || a.name.localeCompare(b.name));
+}
