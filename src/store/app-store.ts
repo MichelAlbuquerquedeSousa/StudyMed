@@ -14,7 +14,7 @@ import * as repo from "@/lib/supabase/repo";
 import { STORE_KEY } from "@/lib/theme-script";
 import { clearOfflinePages, warmOfflinePages } from "@/lib/pwa-client";
 import { todayInTZ } from "@/lib/time";
-import type { Assessment, CalendarEntry, Category, CategoryKey, Discipline, Exam, Item, OccurrenceOverride, Semester } from "@/lib/types";
+import type { Assessment, CalendarEntry, Category, CategoryKey, Discipline, DriveFolder, Exam, Item, MaterialLink, OccurrenceOverride, Semester } from "@/lib/types";
 
 /**
  * Estado do app.
@@ -39,6 +39,10 @@ export interface AppState {
   assessments: Assessment[];
   /** false até a migração 0002 (Desempenho) ser aplicada no Supabase. */
   performanceReady: boolean;
+  driveFolders: DriveFolder[];
+  materialLinks: MaterialLink[];
+  /** false até a migração 0003 (Google Drive) ser aplicada no Supabase. */
+  driveReady: boolean;
   pending: number;
   lastError: string | null;
   lastSyncedAt: number | null;
@@ -83,11 +87,27 @@ export interface AppState {
   deleteAssessment: (id: string) => void;
   setGrade: (assessmentId: string, grade: number | undefined) => void;
 
+  linkMaterials: (target: MaterialTarget, files: LinkableFile[]) => void;
+  unlinkMaterial: (id: string) => void;
+  /** Atualiza nome/caminho/situação guardados a partir do Drive (sem alterar o vínculo). */
+  syncMaterialCache: (updates: MaterialLink[]) => void;
+  setDriveFolder: (subjectKey: string, subjectLabel: string, folder: { id: string; name?: string }) => void;
+  removeDriveFolder: (id: string) => void;
+
   setCategoryColor: (key: CategoryKey, color: string) => void;
   resetCategoryColors: () => void;
 }
 
 export const newId = () => crypto.randomUUID();
+
+export type MaterialTarget = { itemId: string; examId?: undefined } | { examId: string; itemId?: undefined };
+export interface LinkableFile {
+  id: string;
+  name: string;
+  mimeType?: string;
+  webViewLink?: string;
+  path?: string;
+}
 
 const updateExam = (exams: Exam[], examId: string, fn: (e: Exam) => Exam) => exams.map((e) => (e.id === examId ? fn(e) : e));
 
@@ -108,12 +128,12 @@ export const useApp = create<AppState>()(
     (set, get) => {
       /** Aplica a mudança na tela e grava no servidor; em caso de erro, avisa e recarrega. */
       const mutate = (optimistic: (s: AppState) => Partial<AppState>, remote: () => Promise<void>) => {
-        const { items, overrides, exams, categories, semesters, disciplines, assessments } = get();
+        const { items, overrides, exams, categories, semesters, disciplines, assessments, driveFolders, materialLinks } = get();
         set((s) => ({ ...optimistic(s), pending: s.pending + 1 }));
         remote()
           .catch((e: Error) => {
             // Desfaz a mudança na tela: nada que não foi salvo deve parecer salvo.
-            set({ items, overrides, exams, categories, semesters, disciplines, assessments, lastError: friendlyError(e.message) });
+            set({ items, overrides, exams, categories, semesters, disciplines, assessments, driveFolders, materialLinks, lastError: friendlyError(e.message) });
             refreshQueued = true;
           })
           .finally(() => {
@@ -138,6 +158,9 @@ export const useApp = create<AppState>()(
         disciplines: [],
         assessments: [],
         performanceReady: true,
+        driveFolders: [],
+        materialLinks: [],
+        driveReady: true,
         pending: 0,
         lastError: null,
         lastSyncedAt: null,
@@ -156,7 +179,7 @@ export const useApp = create<AppState>()(
           }
           // Cache de outra conta: descarta.
           if (get().userId && get().userId !== user.id) {
-            set({ items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, semesters: [], disciplines: [], assessments: [] });
+            set({ items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, semesters: [], disciplines: [], assessments: [], driveFolders: [], materialLinks: [] });
           }
           const hasCache = get().userId === user.id;
           set({ userId: user.id, email: user.email ?? null, status: "loading", ready: hasCache });
@@ -186,7 +209,7 @@ export const useApp = create<AppState>()(
         signOut: async () => {
           await supabase().auth.signOut();
           clearOfflinePages();
-          set({ userId: null, email: null, items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, semesters: [], disciplines: [], assessments: [], ready: false, status: "idle" });
+          set({ userId: null, email: null, items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, semesters: [], disciplines: [], assessments: [], driveFolders: [], materialLinks: [], ready: false, status: "idle" });
           try {
             localStorage.removeItem(STORE_KEY);
           } catch {}
@@ -450,6 +473,53 @@ export const useApp = create<AppState>()(
           );
         },
 
+        linkMaterials: (target, files) => {
+          const existing = get().materialLinks.filter((m) => (target.itemId ? m.itemId === target.itemId : m.examId === target.examId));
+          const have = new Set(existing.map((m) => m.driveFileId));
+          let position = existing.reduce((max, m) => Math.max(max, m.position), -1);
+          const added: MaterialLink[] = files
+            .filter((f) => !have.has(f.id))
+            .map((f) => ({
+              id: newId(),
+              ...(target.itemId ? { itemId: target.itemId } : { examId: target.examId }),
+              driveFileId: f.id,
+              name: f.name,
+              mimeType: f.mimeType,
+              webViewLink: f.webViewLink,
+              path: f.path,
+              missing: false,
+              position: ++position,
+            }));
+          if (!added.length) return;
+          mutate((s) => ({ materialLinks: [...s.materialLinks, ...added] }), () => repo.upsertMaterialLinks(supabase(), added));
+        },
+
+        unlinkMaterial: (id) =>
+          mutate((s) => ({ materialLinks: s.materialLinks.filter((m) => m.id !== id) }), () => repo.deleteMaterialLink(supabase(), id)),
+
+        syncMaterialCache: (updates) => {
+          const byId = new Map(get().materialLinks.map((m) => [m.id, m]));
+          const changed = updates.filter((u) => {
+            const cur = byId.get(u.id);
+            return cur && (cur.name !== u.name || cur.path !== u.path || cur.missing !== u.missing || cur.webViewLink !== u.webViewLink || cur.mimeType !== u.mimeType);
+          });
+          if (!changed.length) return;
+          const ids = new Map(changed.map((u) => [u.id, u]));
+          mutate((s) => ({ materialLinks: s.materialLinks.map((m) => ids.get(m.id) ?? m) }), () => repo.upsertMaterialLinks(supabase(), changed));
+        },
+
+        setDriveFolder: (subjectKey, subjectLabel, folder) => {
+          const current = get().driveFolders.find((f) => f.subjectKey === subjectKey);
+          const next: DriveFolder = { id: current?.id ?? newId(), subjectKey, subjectLabel, folderId: folder.id, folderName: folder.name };
+          mutate(
+            (s) => ({ driveFolders: [...s.driveFolders.filter((f) => f.subjectKey !== subjectKey), next] }),
+            () => repo.upsertDriveFolder(supabase(), next),
+          );
+        },
+
+        removeDriveFolder: (id) =>
+          mutate((s) => ({ driveFolders: s.driveFolders.filter((f) => f.id !== id) }), () => repo.deleteDriveFolder(supabase(), id)),
+
         setCategoryColor: (key, color) => {
           set((s) => ({ categories: s.categories.map((c) => (c.key === key ? { ...c, color } : c)) }));
           // O seletor de cor dispara muitas mudanças seguidas: grava só a última.
@@ -468,7 +538,9 @@ export const useApp = create<AppState>()(
       name: STORE_KEY,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: ({ userId, items, overrides, exams, categories, semesters, disciplines, assessments }) => ({
+      partialize: ({ userId, items, overrides, exams, categories, semesters, disciplines, assessments, driveFolders, materialLinks }) => ({
+        driveFolders,
+        materialLinks,
         userId,
         items,
         overrides,

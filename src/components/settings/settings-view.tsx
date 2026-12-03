@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Cloud, LogOut, RotateCcw, Smartphone, Sparkles } from "lucide-react";
 import { InstallCard } from "../pwa/pwa";
+import { DriveSettings } from "../materials/drive-settings";
 import { contrastRatio, DEFAULT_CATEGORIES, INK } from "@/lib/categories";
 import { TIME_ZONE } from "@/lib/time";
 import { useApp, useHasDemo } from "@/store/app-store";
@@ -80,6 +81,7 @@ export function SettingsView() {
         <InstallCard />
       </Card>
 
+      <DriveSettings />
       <DemoCard />
       <AccountCard />
     </div>

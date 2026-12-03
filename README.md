@@ -3,7 +3,7 @@
 Planner acadêmico pessoal (PWA) para a rotina da faculdade de Medicina.
 Next.js 16 · TypeScript · Tailwind CSS 4 · Supabase (a partir da Etapa 2).
 
-> **Versão 1 completa (Etapas 1 a 5) + Desempenho Acadêmico (em andamento).** Os dados ficam no Supabase,
+> **Versão 1 completa (Etapas 1 a 5) + Desempenho Acadêmico + Materiais do Google Drive.** Os dados ficam no Supabase,
 > protegidos por RLS, e sincronizam entre computador, iPhone e tablet.
 > Configuração passo a passo: [`docs/CONFIGURACAO-SUPABASE.md`](docs/CONFIGURACAO-SUPABASE.md).
 > Publicar e instalar no iPhone/tablet: [`docs/PUBLICAR-E-INSTALAR.md`](docs/PUBLICAR-E-INSTALAR.md).
@@ -48,6 +48,17 @@ npm run build
   tudo calculado só com as notas registradas.
 - Requer a migração `supabase/migrations/0002_desempenho.sql`.
 - Motor de cálculo em `src/lib/grades.ts` (testes em `tests/grades.test.ts`).
+
+## Materiais do Google Drive
+
+- Na aula (calendário) e na prova: seção **Materiais** — abre o arquivo direto no Drive, lista quando
+  há vários, ou **Encontrar no Drive** (sugestões pelo tema da aula, busca por nome e conteúdo,
+  navegação pelas pastas e pasta fixa por disciplina).
+- O Drive continua sendo o único repositório: o banco guarda só o ID, o nome e o link de cada
+  arquivo. Vínculo pelo ID ⇒ renomear/mover no Drive não quebra; apagados aparecem sinalizados.
+- Acesso somente leitura; token criptografado no servidor. Requer a migração
+  `supabase/migrations/0003_drive.sql` e o passo a passo de
+  [`docs/CONFIGURACAO-GOOGLE-DRIVE.md`](docs/CONFIGURACAO-GOOGLE-DRIVE.md).
 
 ## Etapa 5
 

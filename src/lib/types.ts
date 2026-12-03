@@ -123,3 +123,29 @@ export interface Assessment {
   examId?: string;
   position: number;
 }
+
+// ---------------- Materiais (Google Drive) ----------------
+// Os arquivos ficam SOMENTE no Drive: aqui são guardados apenas vínculos (ID do arquivo) e dados de exibição.
+
+/** Pasta do Drive escolhida para uma disciplina. */
+export interface DriveFolder {
+  id: string;
+  subjectKey: string; // normalizado ("pediatria")
+  subjectLabel: string; // "Pediatria"
+  folderId: string;
+  folderName?: string;
+}
+
+/** Vínculo de um arquivo do Drive com uma aula (item) ou prova. */
+export interface MaterialLink {
+  id: string;
+  itemId?: string;
+  examId?: string;
+  driveFileId: string;
+  name: string;
+  mimeType?: string;
+  webViewLink?: string;
+  path?: string;
+  missing: boolean;
+  position: number;
+}

@@ -4,7 +4,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppData } from "@/data/mock";
-import type { Assessment, Category, Discipline, Exam, ExamTopic, Item, OccurrenceOverride, Semester } from "../types";
+import type { Assessment, Category, Discipline, DriveFolder, MaterialLink, Exam, ExamTopic, Item, OccurrenceOverride, Semester } from "../types";
 import {
   categoriesFromColors,
   colorsFromCategories,
@@ -28,6 +28,12 @@ import {
   type AssessmentRow,
   type DisciplineRow,
   type SemesterRow,
+  driveFolderFromRow,
+  driveFolderToRow,
+  materialLinkFromRow,
+  materialLinkToRow,
+  type DriveFolderRow,
+  type MaterialLinkRow,
 } from "./mappers";
 
 type SB = SupabaseClient;
@@ -44,12 +50,16 @@ export interface RemoteData extends AppData {
   assessments: Assessment[];
   /** false enquanto a migração 0002 (Desempenho) não tiver sido rodada no Supabase. */
   performanceReady: boolean;
+  driveFolders: DriveFolder[];
+  materialLinks: MaterialLink[];
+  /** false enquanto a migração 0003 (Google Drive) não tiver sido rodada. */
+  driveReady: boolean;
 }
 
 const missingTable = (e: { code?: string; message?: string } | null) => Boolean(e && (e.code === "PGRST205" || /schema cache|does not exist/i.test(e.message ?? "")));
 
 export async function fetchAll(sb: SB): Promise<RemoteData> {
-  const [items, occ, exams, topics, settings, sems, discs, asses] = await Promise.all([
+  const [items, occ, exams, topics, settings, sems, discs, asses, folders, links] = await Promise.all([
     sb.from("items").select("id,kind,title,category,date,start_time,end_time,location,notes,recurrence,done_at,source,import_batch_id"),
     sb.from("item_occurrences").select("item_id,occurrence_date,done,cancelled,move_date,move_start_time,move_end_time"),
     sb.from("exams").select("id,subject,title,date,start_time,location,notes,source,import_batch_id"),
@@ -58,7 +68,10 @@ export async function fetchAll(sb: SB): Promise<RemoteData> {
     sb.from("semesters").select("id,name,starts_on,ends_on"),
     sb.from("disciplines").select("id,semester_id,name,aliases,passing_grade,recovery_passing,notes"),
     sb.from("assessments").select("id,discipline_id,name,unit,weight,max_grade,grade,graded_on,is_recovery,exam_id,position"),
+    sb.from("drive_folders").select("id,subject_key,subject_label,folder_id,folder_name"),
+    sb.from("material_links").select("id,item_id,exam_id,drive_file_id,name,mime_type,web_view_link,path,missing,position"),
   ]);
+  const driveReady = ![folders, links].some((r) => missingTable(r.error));
   // As tabelas de Desempenho são opcionais até a migração 0002 ser aplicada: o resto do app continua funcionando.
   const performanceReady = ![sems, discs, asses].some((r) => missingTable(r.error));
   return {
@@ -70,7 +83,25 @@ export async function fetchAll(sb: SB): Promise<RemoteData> {
     disciplines: performanceReady ? (check(discs) as DisciplineRow[]).map(disciplineFromRow) : [],
     assessments: performanceReady ? (check(asses) as AssessmentRow[]).map(assessmentFromRow) : [],
     performanceReady,
+    driveFolders: driveReady ? (check(folders) as DriveFolderRow[]).map(driveFolderFromRow) : [],
+    materialLinks: driveReady ? (check(links) as MaterialLinkRow[]).map(materialLinkFromRow) : [],
+    driveReady,
   };
+}
+
+// ---------------- Materiais (Google Drive) ----------------
+
+export async function upsertMaterialLinks(sb: SB, list: MaterialLink[]) {
+  if (list.length) check(await sb.from("material_links").upsert(list.map(materialLinkToRow)));
+}
+export async function deleteMaterialLink(sb: SB, id: string) {
+  check(await sb.from("material_links").delete().eq("id", id));
+}
+export async function upsertDriveFolder(sb: SB, f: DriveFolder) {
+  check(await sb.from("drive_folders").upsert(driveFolderToRow(f)));
+}
+export async function deleteDriveFolder(sb: SB, id: string) {
+  check(await sb.from("drive_folders").delete().eq("id", id));
 }
 
 // ---------------- Desempenho ----------------

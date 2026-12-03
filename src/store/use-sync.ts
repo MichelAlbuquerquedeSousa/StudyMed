@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { useApp } from "./app-store";
 
-const TABLES = ["items", "item_occurrences", "exams", "exam_topics", "user_settings", "semesters", "disciplines", "assessments"];
+const TABLES = ["items", "item_occurrences", "exams", "exam_topics", "user_settings", "semesters", "disciplines", "assessments", "drive_folders", "material_links"];
 
 /**
  * Mantém computador, iPhone e tablet sincronizados:

@@ -47,6 +47,24 @@ Ao conectar o Drive no StudyMed, o Google mostrará **"O Google não verificou e
 É esperado em apps de uso pessoal: clique em **Avançado → Acessar StudyMed** e permita
 a leitura do Drive.
 
-## Pronto?
-Me avise quando os passos 1–7 estiverem feitos (sem mandar as chaves). Na etapa D1 eu
-implemento a conexão e informo se será necessária mais alguma variável na Vercel.
+## 8. Conectar no StudyMed
+1. Rode `supabase/migrations/0003_drive.sql` no Supabase (SQL Editor → New query → colar → Run).
+2. Depois de salvar as variáveis do passo 6, faça um **Redeploy** na Vercel (Deployments → ⋯ → Redeploy)
+   para o app enxergar as chaves.
+3. No app: **Ajustes → Google Drive → Conectar Google Drive** e permita a leitura.
+
+## Como usar
+- Toque numa aula no calendário: a seção **Materiais** mostra o arquivo vinculado
+  (**Abrir material** abre direto no Drive) ou a lista, quando há vários.
+- Sem material: **Encontrar no Drive** sugere arquivos pelo tema da aula (busca no nome e
+  no texto dos PDFs). Na aba **Pastas** você navega e pode tocar em **Usar esta pasta para
+  Pediatria** — daí em diante a busca dessa disciplina fica restrita a essa pasta.
+- Renomeou ou moveu o arquivo no Drive? O vínculo continua (é pelo ID do arquivo) e o nome/pasta
+  são atualizados ao abrir a aula. Arquivo apagado aparece sinalizado para trocar.
+- Desconectar em Ajustes revoga o acesso no Google; os links salvos continuam abrindo.
+
+## Segurança
+- Permissão **somente leitura** (`drive.readonly`): o StudyMed não altera nem apaga nada no Drive.
+- O token do Google fica no banco **criptografado** (AES-256-GCM, chave derivada do
+  `GOOGLE_CLIENT_SECRET`, que só existe no servidor) e nunca vai para o navegador.
+- Todas as chamadas ao Drive passam pelas rotas `/api/drive/*` do próprio app, que exigem login.

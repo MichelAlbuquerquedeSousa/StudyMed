@@ -164,3 +164,53 @@ do $$ begin
   if exists (select 1 from public.disciplines) or exists (select 1 from public.assessments) then raise exception 'cascata do semestre falhou'; end if;
   raise notice 'ok - desempenho: apagar o semestre remove disciplinas e avaliações';
 end $$;
+
+-- ================= Drive (0003) =================
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.items (id, kind, title, category, date) values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'evento', 'Pediatria — Aula 20', 'aula', '2026-12-07');
+insert into public.google_connections (refresh_token_enc, google_email) values ('cifrado', 'eu@example.com');
+insert into public.drive_folders (subject_key, subject_label, folder_id, folder_name) values ('pediatria', 'Pediatria', 'F1', 'Pediatria');
+insert into public.material_links (item_id, drive_file_id, name) values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'FILE1', 'Aula 20.pdf');
+
+do $$ begin
+  begin
+    insert into public.material_links (drive_file_id, name) values ('X', 'sem alvo');
+    raise exception 'aceitou vínculo sem aula/prova';
+  exception when check_violation then null; end;
+  begin
+    insert into public.material_links (item_id, drive_file_id, name) values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'FILE1', 'repetido');
+    raise exception 'aceitou o mesmo arquivo duas vezes na mesma aula';
+  exception when unique_violation then null; end;
+  raise notice 'ok - drive: restrições (alvo obrigatório, sem duplicar arquivo)';
+end $$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ declare n int; begin
+  select (select count(*) from public.google_connections) + (select count(*) from public.drive_folders) + (select count(*) from public.material_links) into n;
+  if n <> 0 then raise exception 'B enxergou % linhas do Drive de A', n; end if;
+  begin
+    insert into public.material_links (item_id, drive_file_id, name) values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'Y', 'invasão');
+    raise exception 'B vinculou material à aula de A';
+  exception when foreign_key_violation then null; end;
+  raise notice 'ok - drive: outra conta não lê conexão/pastas/vínculos nem anexa material';
+end $$;
+
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform count(*) from public.google_connections;
+    raise exception 'anon leu google_connections';
+  exception when insufficient_privilege then raise notice 'ok - drive: visitante sem login não acessa a conexão'; end;
+end $$;
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+delete from public.items where id = 'aaaaaaaa-0000-0000-0000-0000000000d1';
+do $$ begin
+  if exists (select 1 from public.material_links) then raise exception 'vínculo órfão'; end if;
+  raise notice 'ok - drive: excluir a aula remove os vínculos (o arquivo no Drive não é tocado)';
+end $$;

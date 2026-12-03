@@ -33,6 +33,8 @@ export async function proxy(request: NextRequest) {
     return r;
   };
 
+  // Rotas de API respondem 401 em JSON por conta própria (nada de redirecionar fetch para /login).
+  if (pathname.startsWith("/api/")) return response;
   if (!signedIn && !isPublic) {
     const next = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
     return redirect(`/login${next}`);

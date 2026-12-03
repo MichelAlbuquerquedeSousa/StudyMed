@@ -3,7 +3,7 @@ import { evaluate, type Component, type Result, type Rules } from "./grades";
 import type { ISODate } from "./time";
 import type { Assessment, Discipline, Exam, Semester } from "./types";
 
-const norm = (s: string) =>
+export const norm = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

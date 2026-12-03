@@ -23,6 +23,12 @@ Do mesmo jeito, rode **também** [`supabase/migrations/0002_desempenho.sql`](../
 e avaliações; nada do que já existe é alterado. Enquanto não for rodado, a aba **Notas** mostra
 um aviso e o resto do app funciona normalmente.
 
+### 1c. Materiais do Google Drive
+Rode também [`supabase/migrations/0003_drive.sql`](../supabase/migrations/0003_drive.sql). Ele cria
+só as tabelas de **vínculos** (conexão com o Google, pasta de cada disciplina e link de cada
+arquivo); nenhum arquivo é copiado para o Supabase. A configuração do Google está em
+[`CONFIGURACAO-GOOGLE-DRIVE.md`](CONFIGURACAO-GOOGLE-DRIVE.md).
+
 ## 2. Criar a sua conta
 
 Como o cadastro público está desativado, a conta é criada pelo painel:

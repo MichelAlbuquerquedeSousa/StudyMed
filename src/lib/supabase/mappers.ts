@@ -1,6 +1,6 @@
 /** Conversão entre as linhas do Postgres (snake_case) e os tipos do app. Funções puras e testadas. */
 import { DEFAULT_CATEGORIES } from "../categories";
-import type { Assessment, Category, CategoryKey, DataSource, Discipline, Exam, ExamTopic, Item, ItemKind, OccurrenceOverride, Semester, WeeklyRecurrence } from "../types";
+import type { DriveFolder, MaterialLink, Assessment, Category, CategoryKey, DataSource, Discipline, Exam, ExamTopic, Item, ItemKind, OccurrenceOverride, Semester, WeeklyRecurrence } from "../types";
 
 export interface ItemRow {
   id: string;
@@ -248,4 +248,65 @@ export const assessmentToRow = (a: Assessment): AssessmentRow => ({
   is_recovery: a.isRecovery,
   exam_id: nul(a.examId),
   position: a.position,
+});
+
+// ---------------- Materiais (Google Drive) ----------------
+
+export interface DriveFolderRow {
+  id: string;
+  subject_key: string;
+  subject_label: string;
+  folder_id: string;
+  folder_name: string | null;
+}
+export interface MaterialLinkRow {
+  id: string;
+  item_id: string | null;
+  exam_id: string | null;
+  drive_file_id: string;
+  name: string;
+  mime_type: string | null;
+  web_view_link: string | null;
+  path: string | null;
+  missing: boolean;
+  position: number;
+}
+
+export const driveFolderFromRow = (r: DriveFolderRow): DriveFolder => ({
+  id: r.id,
+  subjectKey: r.subject_key,
+  subjectLabel: r.subject_label,
+  folderId: r.folder_id,
+  folderName: opt(r.folder_name),
+});
+export const driveFolderToRow = (f: DriveFolder): DriveFolderRow => ({
+  id: f.id,
+  subject_key: f.subjectKey,
+  subject_label: f.subjectLabel,
+  folder_id: f.folderId,
+  folder_name: nul(f.folderName),
+});
+export const materialLinkFromRow = (r: MaterialLinkRow): MaterialLink => ({
+  id: r.id,
+  itemId: opt(r.item_id),
+  examId: opt(r.exam_id),
+  driveFileId: r.drive_file_id,
+  name: r.name,
+  mimeType: opt(r.mime_type),
+  webViewLink: opt(r.web_view_link),
+  path: opt(r.path),
+  missing: Boolean(r.missing),
+  position: r.position ?? 0,
+});
+export const materialLinkToRow = (m: MaterialLink): MaterialLinkRow => ({
+  id: m.id,
+  item_id: nul(m.itemId),
+  exam_id: nul(m.examId),
+  drive_file_id: m.driveFileId,
+  name: m.name.slice(0, 500),
+  mime_type: nul(m.mimeType),
+  web_view_link: nul(m.webViewLink),
+  path: nul(m.path?.slice(0, 1000)),
+  missing: m.missing,
+  position: m.position,
 });

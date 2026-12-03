@@ -6,6 +6,7 @@ import { CATEGORY_SINGULAR } from "@/lib/categories";
 import { capitalize, formatLongDate, formatTimeRange, WEEKDAY_NAMES } from "@/lib/time";
 import { useApp } from "@/store/app-store";
 import { isEntryDone, useUI } from "@/store/ui-store";
+import { MaterialsSection } from "../materials/materials-section";
 import { Checkbox } from "../ui/checkbox";
 import { CATEGORY_ICONS, catVar } from "../ui/icons";
 import { Sheet } from "../ui/sheet";
@@ -15,6 +16,7 @@ export function EntryDetailSheet() {
   const select = useUI((s) => s.select);
   const done = useApp((s) => (entry ? isEntryDone(s, entry) : false));
   const item = useApp((s) => (entry?.itemId ? s.items.find((i) => i.id === entry.itemId) : undefined));
+  const exam = useApp((s) => (entry?.examId ? s.exams.find((e) => e.id === entry.examId) : undefined));
   const toggle = useApp((s) => s.toggleEntry);
   const deleteItem = useApp((s) => s.deleteItem);
   const cancelOccurrence = useApp((s) => s.cancelOccurrence);
@@ -67,6 +69,12 @@ export function EntryDetailSheet() {
           </Row>
         )}
       </dl>
+
+      {(exam || (item && entry.source !== "ficticio")) && (
+        <div className="mt-5">
+          <MaterialsSection target={exam ? { examId: exam.id } : { itemId: item!.id }} title={entry.title} exam={exam} />
+        </div>
+      )}
 
       {entry.kind === "tarefa" && (
         <div className="mt-5 flex items-center gap-1 rounded-2xl bg-surface-2 py-1 pr-4 pl-1">
