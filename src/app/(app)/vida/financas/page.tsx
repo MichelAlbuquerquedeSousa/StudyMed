@@ -1,22 +1,28 @@
 import type { Metadata } from "next";
-import { ComingSoon, VidaHeader } from "@/components/vida/vida-ui";
+import Link from "next/link";
+import { Settings2 } from "lucide-react";
+import { VidaHeader } from "@/components/vida/vida-ui";
+import { FinGate } from "@/components/vida/financas/fin-ui";
+import { MesLivre } from "@/components/vida/financas/mes-livre";
 
 export const metadata: Metadata = { title: "Finanças · StudyMed" };
 
 export default function FinancasPage() {
   return (
     <div>
-      <VidaHeader section="financas" />
-      <ComingSoon
+      <VidaHeader
         section="financas"
-        items={[
-          "Meu mês livre: renda, contas, reserva automática e quanto sobra por dia",
-          "Contas pagas do mês, saldo do banco e dinheiro guardado",
-          "Histórico dos últimos 12 meses",
-          "Planejamento de compras com data prevista",
-          "Raio-x das contas: o que pesa mais e quanto sobraria reduzindo",
-        ]}
+        title="Meu mês livre"
+        subtitle="Renda, contas e quanto sobra para gastar"
+        actions={
+          <Link href="/vida/financas/ajustes" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium hover:bg-surface-2">
+            <Settings2 className="size-4" /> Ajustes
+          </Link>
+        }
       />
+      <FinGate>
+        <MesLivre />
+      </FinGate>
     </div>
   );
 }

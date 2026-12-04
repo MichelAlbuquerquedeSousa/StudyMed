@@ -60,6 +60,15 @@ npm run build
   `supabase/migrations/0003_drive.sql` e o passo a passo de
   [`docs/CONFIGURACAO-GOOGLE-DRIVE.md`](docs/CONFIGURACAO-GOOGLE-DRIVE.md).
 
+## Vida · Finanças (Meu mês livre)
+
+- Renda, contas (valem para todos os meses; valor por mês), reserva automática
+  (`min(renda × %, renda − contas)`, ou valor digitado), **livre para gastar** e quanto dá por dia
+  nos dias que restam; contas pagas (✓ ou valor digitado), saldo do banco, dinheiro guardado e
+  histórico de 12 meses. Importação da ferramenta antiga e backup no mesmo formato.
+- Cálculos em `src/lib/financas.ts` (testes em `tests/financas.test.ts`). Requer a migração
+  `supabase/migrations/0004_financas.sql`. Os dados não ficam guardados no aparelho.
+
 ## Etapa 5
 
 - Importar planejamento por texto colado ou PDF com texto: prévia editável, sinais de dados

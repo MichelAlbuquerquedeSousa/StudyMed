@@ -29,6 +29,11 @@ só as tabelas de **vínculos** (conexão com o Google, pasta de cada disciplina
 arquivo); nenhum arquivo é copiado para o Supabase. A configuração do Google está em
 [`CONFIGURACAO-GOOGLE-DRIVE.md`](CONFIGURACAO-GOOGLE-DRIVE.md).
 
+### 1d. Vida · Finanças (Meu mês livre)
+Rode também [`supabase/migrations/0004_financas.sql`](../supabase/migrations/0004_financas.sql).
+Cria as tabelas de contas, meses, valores de cada mês e ajustes (% da reserva, dinheiro guardado),
+todas com RLS: só a sua conta lê e grava. Enquanto não for rodado, **Vida → Finanças** mostra um aviso.
+
 ## 2. Criar a sua conta
 
 Como o cadastro público está desativado, a conta é criada pelo painel:

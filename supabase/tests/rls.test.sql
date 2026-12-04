@@ -214,3 +214,54 @@ do $$ begin
   if exists (select 1 from public.material_links) then raise exception 'vínculo órfão'; end if;
   raise notice 'ok - drive: excluir a aula remove os vínculos (o arquivo no Drive não é tocado)';
 end $$;
+
+-- ---------------- Vida · Finanças ----------------
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.fin_settings (reserve_pct, saved_base, saved_since) values (25, 982, '2026-12');
+insert into public.fin_accounts (id, name, kind) values ('f1000000-0000-0000-0000-000000000001', 'Cartão 1', 'cartao');
+insert into public.fin_months (month, income, paid_manual, bank_balance) values ('2026-12', 750, 200, 982);
+insert into public.fin_month_values (account_id, month, amount, paid) values ('f1000000-0000-0000-0000-000000000001', '2026-12', 291.06, true);
+
+do $$ begin
+  begin insert into public.fin_months (month, income) values ('2026-13', 1); raise exception 'aceitou mês inválido';
+  exception when check_violation then null; end;
+  begin insert into public.fin_accounts (name, kind) values ('x', 'poupanca'); raise exception 'aceitou tipo de conta inválido';
+  exception when check_violation then null; end;
+  begin insert into public.fin_month_values (account_id, month, amount) values ('f1000000-0000-0000-0000-000000000001', '2026-11', -5); raise exception 'aceitou valor negativo';
+  exception when check_violation then null; end;
+  begin insert into public.fin_settings (user_id, reserve_pct) values ('11111111-1111-1111-1111-111111111111', 150); raise exception 'aceitou %% acima de 100';
+  exception when check_violation or unique_violation then null; end;
+  raise notice 'ok - finanças: restrições (mês, tipo de conta, valores, %%)';
+end $$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ declare n int; begin
+  select (select count(*) from public.fin_settings) + (select count(*) from public.fin_accounts)
+       + (select count(*) from public.fin_months) + (select count(*) from public.fin_month_values) into n;
+  if n <> 0 then raise exception 'B enxergou % linhas financeiras de A', n; end if;
+  update public.fin_months set income = 0 where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B alterou meses de A'; end if;
+  begin
+    insert into public.fin_month_values (account_id, month, amount) values ('f1000000-0000-0000-0000-000000000001', '2027-01', 1);
+    raise exception 'B lançou valor na conta de A';
+  exception when foreign_key_violation then null; end;
+  raise notice 'ok - finanças: outra conta não lê, não altera e não lança valores nas contas alheias';
+end $$;
+
+reset role;
+set role anon;
+do $$ begin
+  begin perform count(*) from public.fin_months; raise exception 'anon leu fin_months';
+  exception when insufficient_privilege then raise notice 'ok - finanças: visitante sem login não acessa nada'; end;
+end $$;
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+delete from public.fin_accounts where id = 'f1000000-0000-0000-0000-000000000001';
+do $$ begin
+  if exists (select 1 from public.fin_month_values) then raise exception 'valor órfão'; end if;
+  raise notice 'ok - finanças: apagar a conta remove os valores dela';
+end $$;
