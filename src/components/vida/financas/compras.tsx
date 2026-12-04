@@ -175,6 +175,7 @@ function PurchaseForm({ initial, onDone }: { initial?: Purchase; onDone: () => v
 
   return (
     <form
+      style={sectionVar("financas")}
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();

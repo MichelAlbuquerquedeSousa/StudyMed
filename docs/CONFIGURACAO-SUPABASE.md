@@ -39,6 +39,11 @@ Rode também [`supabase/migrations/0005_compras.sql`](../supabase/migrations/000
 Cria a tabela de compras planejadas (com RLS só da sua conta). Enquanto não for rodado, só a aba
 **Compras** mostra um aviso; o Mês livre funciona normalmente.
 
+### 1f. Vida · Psicologia
+Rode também [`supabase/migrations/0006_psicologia.sql`](../supabase/migrations/0006_psicologia.sql).
+Cria as tabelas de sessões, temas, pontos para a próxima sessão e orientações, todas com RLS
+só da sua conta. Enquanto não for rodado, **Vida → Psicologia** mostra um aviso.
+
 ## 2. Criar a sua conta
 
 Como o cadastro público está desativado, a conta é criada pelo painel:

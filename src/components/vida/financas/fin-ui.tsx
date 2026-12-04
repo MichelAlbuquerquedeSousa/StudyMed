@@ -56,7 +56,7 @@ export function FinGate({ children }: { children: React.ReactNode }) {
   );
 }
 
-function FinError() {
+export function FinError() {
   const error = useVida((s) => s.finError);
   const clear = useVida((s) => s.clearFinError);
   if (!error) return null;

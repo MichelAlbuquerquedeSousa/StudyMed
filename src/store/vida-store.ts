@@ -3,7 +3,10 @@
 import { create } from "zustand";
 import { applyImport, copyFromPrevious, type AccountKind, type FinAccount, type FinData, type FinMonth, type FinSettings, type FinValue, type ImportPlan } from "@/lib/financas";
 import type { Purchase } from "@/lib/compras";
+import type { GuidanceStatus, PsyData, PsyGuidance, PsyPoint, PsySession, PsyTheme } from "@/lib/psicologia";
 import { supabase } from "@/lib/supabase/client";
+import * as psy from "@/lib/supabase/psy-repo";
+import { todayInTZ } from "@/lib/time";
 import * as fin from "@/lib/supabase/fin-repo";
 
 /**
@@ -48,9 +51,25 @@ export interface VidaState {
   purchases: Purchase[] | null;
   savePurchase: (p: Omit<Purchase, "id" | "position"> & { id?: string }) => void;
   deletePurchase: (id: string) => void;
+
+  // ---------- Psicologia ----------
+  psy: PsyData | null;
+  psyStatus: FinStatus;
+  loadPsy: () => Promise<void>;
+  /** Cria o tema (ou devolve o existente com o mesmo nome) e retorna o id. */
+  ensureTheme: (name: string) => string | null;
+  updateTheme: (id: string, patch: Partial<Pick<PsyTheme, "name" | "archived">>) => void;
+  saveSession: (s: Omit<PsySession, "id"> & { id?: string }, broughtPointIds?: string[]) => void;
+  deleteSession: (id: string) => void;
+  addPoint: (body: string) => void;
+  setPointBrought: (id: string, broughtOn: string | undefined) => void;
+  deletePoint: (id: string) => void;
+  saveGuidance: (g: Omit<PsyGuidance, "id" | "statusOn" | "givenOn"> & { id?: string; givenOn?: string }) => void;
+  setGuidanceStatus: (id: string, status: GuidanceStatus) => void;
+  deleteGuidance: (id: string) => void;
 }
 
-const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0, purchases: null as Purchase[] | null };
+const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0, purchases: null as Purchase[] | null, psy: null as PsyData | null, psyStatus: "idle" as FinStatus };
 
 function finErrorText(message: string): string {
   if (/fetch|network|Failed to fetch|NetworkError|Load failed/i.test(message)) return "Sem conexão. A alteração não foi salva.";
@@ -66,19 +85,20 @@ export const useVida = create<VidaState>()((set, get) => {
   const uid = () => get().userId!;
   /** Mostra a mudança na hora e grava; se falhar, desfaz, avisa e recarrega do servidor. */
   const run = (optimistic: Partial<VidaState>, remote: () => Promise<unknown>) => {
-    const { fin: before, purchases: beforeP } = get();
-    if (!before || !get().userId) return;
+    const { fin: before, purchases: beforeP, psy: beforePsy } = get();
+    if (!get().userId) return;
     set((s) => ({ ...optimistic, finPending: s.finPending + 1, finError: null }));
     remote()
       .catch((e: Error) => {
-        set({ fin: before, purchases: beforeP, finError: finErrorText(e.message) });
+        set({ fin: before, purchases: beforeP, psy: beforePsy, finError: finErrorText(e.message) });
         reloadQueued = true;
       })
       .finally(() => {
         set((s) => ({ finPending: s.finPending - 1 }));
         if (get().finPending === 0 && reloadQueued) {
           reloadQueued = false;
-          void get().loadFin();
+          if (get().fin) void get().loadFin();
+          if (get().psy) void get().loadPsy();
         }
       });
   };
@@ -98,9 +118,104 @@ export const useVida = create<VidaState>()((set, get) => {
     return { ...d, accounts: [...d.accounts.filter((a) => !ids.has(a.id)), ...list] };
   };
 
+  const psyMut = (next: (d: PsyData) => PsyData, remote: () => Promise<unknown>) => {
+    const d = get().psy;
+    if (d) run({ psy: next(d) }, remote);
+  };
+  const upsertIn = <T extends { id: string }>(list: T[], items: T[]) => [...list.filter((x) => !items.some((i) => i.id === x.id)), ...items];
+
   return {
     ...initial,
     reset: () => set(initial),
+
+    loadPsy: async () => {
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      const user = data.session?.user;
+      if (!user) return set({ ...initial });
+      if (get().userId !== user.id) set({ ...initial, userId: user.id });
+      if (get().finPending > 0) {
+        reloadQueued = true;
+        return;
+      }
+      if (!get().psy) set({ psyStatus: "loading" });
+      try {
+        const res = await psy.fetchPsy(sb);
+        if (get().finPending > 0) {
+          reloadQueued = true;
+          return;
+        }
+        set(res ? { psy: res, psyStatus: "ready" } : { psy: null, psyStatus: "missing" });
+      } catch (e) {
+        set({ psyStatus: get().psy ? "ready" : "error", finError: finErrorText((e as Error).message) });
+      }
+    },
+    ensureTheme: (name) => {
+      const d = get().psy;
+      const clean = name.trim().replace(/\s+/g, " ").slice(0, 60);
+      if (!d || !clean) return null;
+      const found = d.themes.find((t) => t.name.toLocaleLowerCase("pt-BR") === clean.toLocaleLowerCase("pt-BR"));
+      if (found) {
+        if (found.archived) get().updateTheme(found.id, { archived: false });
+        return found.id;
+      }
+      const t: PsyTheme = { id: crypto.randomUUID(), name: clean, archived: false };
+      psyMut((x) => ({ ...x, themes: [...x.themes, t] }), () => psy.saveThemes(supabase(), uid(), [t]));
+      return t.id;
+    },
+    updateTheme: (id, patch) => {
+      const t = get().psy?.themes.find((x) => x.id === id);
+      if (!t) return;
+      const next = { ...t, ...patch, name: (patch.name ?? t.name).trim().replace(/\s+/g, " ").slice(0, 60) || t.name };
+      psyMut((x) => ({ ...x, themes: upsertIn(x.themes, [next]) }), () => psy.saveThemes(supabase(), uid(), [next]));
+    },
+    saveSession: (data, broughtPointIds = []) => {
+      const d = get().psy;
+      if (!d) return;
+      const old = data.id ? d.sessions.find((s) => s.id === data.id) : undefined;
+      const s: PsySession = { ...data, id: old?.id ?? crypto.randomUUID(), themeIds: [...new Set(data.themeIds)] };
+      const points = d.points.filter((p) => broughtPointIds.includes(p.id)).map((p) => ({ ...p, broughtOn: s.date }));
+      psyMut(
+        (x) => ({ ...x, sessions: upsertIn(x.sessions, [s]), points: upsertIn(x.points, points) }),
+        async () => {
+          await psy.saveSession(supabase(), uid(), s, old?.themeIds ?? []);
+          await psy.savePoints(supabase(), uid(), points);
+        },
+      );
+    },
+    deleteSession: (id) => psyMut((x) => ({ ...x, sessions: x.sessions.filter((s) => s.id !== id) }), () => psy.deleteSession(supabase(), id)),
+    addPoint: (body) => {
+      const text = body.trim().slice(0, 1000);
+      if (!text) return;
+      const p: PsyPoint = { id: crypto.randomUUID(), body: text, createdOn: todayInTZ() };
+      psyMut((x) => ({ ...x, points: [...x.points, p] }), () => psy.savePoints(supabase(), uid(), [p]));
+    },
+    setPointBrought: (id, broughtOn) => {
+      const p = get().psy?.points.find((x) => x.id === id);
+      if (!p) return;
+      const next = { ...p, broughtOn };
+      psyMut((x) => ({ ...x, points: upsertIn(x.points, [next]) }), () => psy.savePoints(supabase(), uid(), [next]));
+    },
+    deletePoint: (id) => psyMut((x) => ({ ...x, points: x.points.filter((p) => p.id !== id) }), () => psy.deletePoint(supabase(), id)),
+    saveGuidance: (data) => {
+      const d = get().psy;
+      if (!d) return;
+      const old = data.id ? d.guidance.find((g) => g.id === data.id) : undefined;
+      const today = todayInTZ();
+      const g: PsyGuidance = {
+        ...data,
+        id: old?.id ?? crypto.randomUUID(),
+        body: data.body.trim().slice(0, 1000),
+        givenOn: data.givenOn ?? old?.givenOn ?? today,
+        statusOn: old && old.status === data.status ? old.statusOn : today,
+      };
+      psyMut((x) => ({ ...x, guidance: upsertIn(x.guidance, [g]) }), () => psy.saveGuidance(supabase(), uid(), g));
+    },
+    setGuidanceStatus: (id, status) => {
+      const g = get().psy?.guidance.find((x) => x.id === id);
+      if (g && g.status !== status) get().saveGuidance({ ...g, status });
+    },
+    deleteGuidance: (id) => psyMut((x) => ({ ...x, guidance: x.guidance.filter((g) => g.id !== id) }), () => psy.deleteGuidance(supabase(), id)),
 
     loadFin: async () => {
       const sb = supabase();

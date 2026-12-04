@@ -305,3 +305,61 @@ do $$ begin
   begin perform count(*) from public.fin_purchases; raise exception 'anon leu fin_purchases';
   exception when insufficient_privilege then raise notice 'ok - compras: visitante sem login não acessa nada'; end;
 end $$;
+
+-- ---------------- Vida · Psicologia ----------------
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.psy_themes (id, name) values ('f3000000-0000-0000-0000-000000000001', 'Ansiedade');
+insert into public.psy_sessions (id, session_date, therapist, notes, mood_before, mood_after)
+  values ('f3000000-0000-0000-0000-0000000000a1', '2026-12-02', 'Dra. X', 'anotação privada', 2, 4);
+insert into public.psy_session_themes (session_id, theme_id) values ('f3000000-0000-0000-0000-0000000000a1', 'f3000000-0000-0000-0000-000000000001');
+insert into public.psy_points (body) values ('Falar sobre a prova');
+insert into public.psy_guidance (body, status) values ('Respiração antes de estudar', 'tentando');
+
+do $$ begin
+  begin insert into public.psy_themes (name) values (' ansiedade '); raise exception 'aceitou tema duplicado';
+  exception when unique_violation then null; end;
+  begin insert into public.psy_sessions (session_date, mood_before) values ('2026-12-03', 6); raise exception 'aceitou humor 6';
+  exception when check_violation then null; end;
+  begin insert into public.psy_guidance (body, status) values ('x', 'esquecido'); raise exception 'aceitou status inválido';
+  exception when check_violation then null; end;
+  begin insert into public.psy_points (body) values ('   '); raise exception 'aceitou ponto vazio';
+  exception when check_violation then null; end;
+  raise notice 'ok - psicologia: restrições (tema único, humor 1–5, status, texto)';
+end $$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ declare n int; begin
+  select (select count(*) from public.psy_themes) + (select count(*) from public.psy_sessions) + (select count(*) from public.psy_session_themes)
+       + (select count(*) from public.psy_points) + (select count(*) from public.psy_guidance) into n;
+  if n <> 0 then raise exception 'B enxergou % registros de psicologia de A', n; end if;
+  update public.psy_sessions set notes = 'x' where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B alterou sessões de A'; end if;
+  delete from public.psy_guidance where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B apagou orientações de A'; end if;
+  -- B cria um tema próprio e tenta ligá-lo à sessão de A
+  insert into public.psy_themes (id, name) values ('f3000000-0000-0000-0000-000000000002', 'Tema de B');
+  begin
+    insert into public.psy_session_themes (session_id, theme_id) values ('f3000000-0000-0000-0000-0000000000a1', 'f3000000-0000-0000-0000-000000000002');
+    raise exception 'B marcou tema na sessão de A';
+  exception when foreign_key_violation then null; end;
+  raise notice 'ok - psicologia: outra conta não lê, não altera, não apaga e não mexe nas sessões alheias';
+end $$;
+
+reset role;
+set role anon;
+do $$ begin
+  begin perform count(*) from public.psy_sessions; raise exception 'anon leu psy_sessions';
+  exception when insufficient_privilege then raise notice 'ok - psicologia: visitante sem login não acessa nada'; end;
+end $$;
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+delete from public.psy_sessions where id = 'f3000000-0000-0000-0000-0000000000a1';
+do $$ begin
+  if exists (select 1 from public.psy_session_themes) then raise exception 'tema de sessão órfão'; end if;
+  if not exists (select 1 from public.psy_themes) then raise exception 'apagou o tema junto'; end if;
+  raise notice 'ok - psicologia: apagar a sessão remove só as marcações de tema dela';
+end $$;

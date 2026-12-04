@@ -73,6 +73,15 @@ npm run build
   mês previsto, "comprei". **Raio-x** sem IA: contas que mais pesam e quanto sobraria reduzindo
   10/20/50%. Cálculos em `src/lib/compras.ts`; requer `supabase/migrations/0005_compras.sql`.
 
+## Vida · Psicologia
+
+- Sessões (data, profissional, temas, anotações, como cheguei/saí 1–5 opcional), pontos para a
+  próxima sessão (marcados como levados ao registrar a sessão) e orientações com andamento
+  (a fazer, tentando, feito, não serviu).
+- Painel só com contagens (`src/lib/psicologia.ts`): temas mais frequentes por período, orientações
+  por andamento, pontos pendentes e médias de como cheguei/saí. Não interpreta nem dá diagnóstico.
+  Requer `supabase/migrations/0006_psicologia.sql`. Nada fica guardado no aparelho.
+
 ## Etapa 5
 
 - Importar planejamento por texto colado ou PDF com texto: prévia editável, sinais de dados

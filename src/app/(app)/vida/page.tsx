@@ -9,7 +9,7 @@ export default function VidaHome() {
       <VidaHeader section="inicio" title="Vida" subtitle="Finanças, psicologia, saúde e emocional — só para você" />
       <div className="grid gap-3 md:grid-cols-2">
         <SectionLink section="financas" />
-        <SectionLink section="psicologia" badge="em breve" />
+        <SectionLink section="psicologia" />
         <SectionLink section="saude" badge="em breve" />
         <SectionLink section="emocional" badge="em breve" />
       </div>
