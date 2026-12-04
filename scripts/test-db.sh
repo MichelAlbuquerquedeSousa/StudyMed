@@ -17,5 +17,6 @@ $RUN "$PGBIN/pg_ctl" -D "$TMP/data" -o "-k $TMP -p 54329 -c listen_addresses=''"
 PSQL=(psql -h "$TMP" -p 54329 -U postgres -d postgres -q -v ON_ERROR_STOP=1)
 "${PSQL[@]}" -f "$ROOT/supabase/tests/supabase-stubs.sql" 2>/dev/null
 for f in "$ROOT"/supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f"; done
+"${PSQL[@]}" -o /dev/null -f "$ROOT/supabase/tests/guard.test.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
 "${PSQL[@]}" -o /dev/null -f "$ROOT/supabase/tests/rls.test.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
 echo "Testes de banco concluídos."

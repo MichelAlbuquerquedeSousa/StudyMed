@@ -14,6 +14,7 @@ import * as repo from "@/lib/supabase/repo";
 import { STORE_KEY } from "@/lib/theme-script";
 import { clearOfflinePages, warmOfflinePages } from "@/lib/pwa-client";
 import { todayInTZ } from "@/lib/time";
+import { clearVida } from "./vida-store";
 import type { Assessment, CalendarEntry, Category, CategoryKey, Discipline, DriveFolder, Exam, Item, MaterialLink, OccurrenceOverride, Semester } from "@/lib/types";
 
 /**
@@ -209,6 +210,7 @@ export const useApp = create<AppState>()(
         signOut: async () => {
           await supabase().auth.signOut();
           clearOfflinePages();
+          clearVida();
           set({ userId: null, email: null, items: [], overrides: [], exams: [], categories: DEFAULT_CATEGORIES, semesters: [], disciplines: [], assessments: [], driveFolders: [], materialLinks: [], ready: false, status: "idle" });
           try {
             localStorage.removeItem(STORE_KEY);

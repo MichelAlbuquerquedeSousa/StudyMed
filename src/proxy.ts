@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isPublicPath } from "./lib/auth-paths";
 
-const PUBLIC_PATHS = ["/login", "/redefinir-senha", "/privacidade"];
 
 /**
  * Renova a sessão do Supabase a cada requisição e redireciona para /login quem não está autenticado.
@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
   const { pathname, search } = request.nextUrl;
-  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const isPublic = isPublicPath(pathname);
 
   const redirect = (to: string) => {
     const r = NextResponse.redirect(new URL(to, request.url));

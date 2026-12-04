@@ -6,7 +6,7 @@ export function clearOfflinePages() {
 }
 
 /** Telas principais guardadas para abrir sem internet mesmo antes de serem visitadas. */
-export const WARM_ROUTES = ["/", "/calendario", "/tarefas", "/provas", "/ajustes", "/importar"];
+export const WARM_ROUTES = ["/", "/calendario", "/tarefas", "/provas", "/ajustes", "/importar", "/vida/crise"];
 
 export async function warmOfflinePages() {
   if (typeof navigator === "undefined" || !navigator.serviceWorker) return;

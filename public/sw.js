@@ -6,10 +6,12 @@
  *   (ou da tela inicial, ou a página offline).
  * - Arquivos do Next (/_next/static, com hash no nome): cache primeiro — nunca mudam.
  * - Ícones e manifest: usa o salvo e atualiza em segundo plano.
+ * - Área VIDA (/vida/*): NUNCA é guardada (dados de saúde/terapia); só o Plano de crise (/vida/crise)
+ *   fica disponível offline.
  * - Supabase e qualquer outro domínio: NUNCA passam pelo service worker
  *   (dados pessoais ficam só no cache do app, protegido pela sessão).
  */
-const VERSION = "v1";
+const VERSION = "v2"; // v2: área Vida fora do cache (troca a versão apaga caches antigos)
 const PAGES = `studymed-pages-${VERSION}`;
 const STATIC = `studymed-static-${VERSION}`;
 const ASSETS = `studymed-assets-${VERSION}`;
@@ -43,7 +45,7 @@ self.addEventListener("message", (event) => {
         const cache = await caches.open(PAGES);
         for (const path of event.data.urls) {
           const url = new URL(path, self.location.origin);
-          if (url.origin !== self.location.origin || (await cache.match(url.href))) continue;
+          if (url.origin !== self.location.origin || isPrivate(url) || (await cache.match(url.href))) continue;
           try {
             const res = await fetch(url.href, { credentials: "same-origin", redirect: "follow" });
             if (!isCacheable(res)) continue;
@@ -63,6 +65,9 @@ self.addEventListener("message", (event) => {
     );
   }
 });
+
+/** Páginas da área Vida que nunca vão para o cache (todas, exceto o Plano de crise). */
+const isPrivate = (url) => (url.pathname === "/vida" || url.pathname.startsWith("/vida/")) && url.pathname !== "/vida/crise";
 
 const isCacheable = (res) => res && res.ok && res.type === "basic" && !res.redirected;
 
@@ -118,6 +123,11 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     // Páginas públicas de autenticação não são guardadas.
     if (url.pathname.startsWith("/login") || url.pathname.startsWith("/redefinir-senha")) return;
+    // Vida: sempre da rede, sem guardar; sem internet mostra a página offline.
+    if (isPrivate(url)) {
+      event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()));
+      return;
+    }
     event.respondWith(networkFirstPage(request));
     return;
   }
