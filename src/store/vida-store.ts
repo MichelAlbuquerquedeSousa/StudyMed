@@ -6,6 +6,8 @@ import type { Purchase } from "@/lib/compras";
 import type { GuidanceStatus, PsyData, PsyGuidance, PsyPoint, PsySession, PsyTheme } from "@/lib/psicologia";
 import { supabase } from "@/lib/supabase/client";
 import * as psy from "@/lib/supabase/psy-repo";
+import * as health from "@/lib/supabase/health-repo";
+import type { Goal, GoalMetric, HealthData } from "@/lib/saude";
 import { todayInTZ } from "@/lib/time";
 import * as fin from "@/lib/supabase/fin-repo";
 
@@ -67,9 +69,18 @@ export interface VidaState {
   saveGuidance: (g: Omit<PsyGuidance, "id" | "statusOn" | "givenOn"> & { id?: string; givenOn?: string }) => void;
   setGuidanceStatus: (id: string, status: GuidanceStatus) => void;
   deleteGuidance: (id: string) => void;
+
+  // ---------- Saúde ----------
+  health: HealthData | null;
+  healthStatus: FinStatus;
+  loadHealth: () => Promise<void>;
+  /** Cria (sem id) ou atualiza um registro de bioimpedância, pilates, remédio ou consulta. */
+  saveHealth: <K extends health.HealthKind>(kind: K, item: Omit<HealthData[K][number], "id"> & { id?: string }) => void;
+  deleteHealth: (kind: health.HealthKind, id: string) => void;
+  setGoal: (metric: GoalMetric, goal: Omit<Goal, "metric"> | null) => void;
 }
 
-const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0, purchases: null as Purchase[] | null, psy: null as PsyData | null, psyStatus: "idle" as FinStatus };
+const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0, purchases: null as Purchase[] | null, psy: null as PsyData | null, psyStatus: "idle" as FinStatus, health: null as HealthData | null, healthStatus: "idle" as FinStatus };
 
 function finErrorText(message: string): string {
   if (/fetch|network|Failed to fetch|NetworkError|Load failed/i.test(message)) return "Sem conexão. A alteração não foi salva.";
@@ -85,12 +96,12 @@ export const useVida = create<VidaState>()((set, get) => {
   const uid = () => get().userId!;
   /** Mostra a mudança na hora e grava; se falhar, desfaz, avisa e recarrega do servidor. */
   const run = (optimistic: Partial<VidaState>, remote: () => Promise<unknown>) => {
-    const { fin: before, purchases: beforeP, psy: beforePsy } = get();
+    const { fin: before, purchases: beforeP, psy: beforePsy, health: beforeH } = get();
     if (!get().userId) return;
     set((s) => ({ ...optimistic, finPending: s.finPending + 1, finError: null }));
     remote()
       .catch((e: Error) => {
-        set({ fin: before, purchases: beforeP, psy: beforePsy, finError: finErrorText(e.message) });
+        set({ fin: before, purchases: beforeP, psy: beforePsy, health: beforeH, finError: finErrorText(e.message) });
         reloadQueued = true;
       })
       .finally(() => {
@@ -99,6 +110,7 @@ export const useVida = create<VidaState>()((set, get) => {
           reloadQueued = false;
           if (get().fin) void get().loadFin();
           if (get().psy) void get().loadPsy();
+          if (get().health) void get().loadHealth();
         }
       });
   };
@@ -127,6 +139,51 @@ export const useVida = create<VidaState>()((set, get) => {
   return {
     ...initial,
     reset: () => set(initial),
+
+    loadHealth: async () => {
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      const user = data.session?.user;
+      if (!user) return set({ ...initial });
+      if (get().userId !== user.id) set({ ...initial, userId: user.id });
+      if (get().finPending > 0) {
+        reloadQueued = true;
+        return;
+      }
+      if (!get().health) set({ healthStatus: "loading" });
+      try {
+        const res = await health.fetchHealth(sb);
+        if (get().finPending > 0) {
+          reloadQueued = true;
+          return;
+        }
+        set(res ? { health: res, healthStatus: "ready" } : { health: null, healthStatus: "missing" });
+      } catch (e) {
+        set({ healthStatus: get().health ? "ready" : "error", finError: finErrorText((e as Error).message) });
+      }
+    },
+    saveHealth: (kind, data) => {
+      const d = get().health;
+      if (!d) return;
+      const list = d[kind] as { id: string; position?: number }[];
+      const old = data.id ? list.find((x) => x.id === data.id) : undefined;
+      const item = { ...data, id: old?.id ?? crypto.randomUUID() } as HealthData[typeof kind][number];
+      if (kind === "meds" && !old) (item as { position: number }).position = list.reduce((m, x) => Math.max(m, (x.position ?? 0) + 1), 0);
+      run({ health: { ...d, [kind]: upsertIn(list as { id: string }[], [item as { id: string }]) } }, () => health.saveItem(supabase(), uid(), kind, item));
+    },
+    deleteHealth: (kind, id) => {
+      const d = get().health;
+      if (!d) return;
+      run({ health: { ...d, [kind]: (d[kind] as { id: string }[]).filter((x) => x.id !== id) } }, () => health.deleteItem(supabase(), kind, id));
+    },
+    setGoal: (metric, goal) => {
+      const d = get().health;
+      if (!d) return;
+      const others = d.goals.filter((g) => g.metric !== metric);
+      if (!goal) return run({ health: { ...d, goals: others } }, () => health.deleteGoal(supabase(), metric));
+      const g = { ...goal, metric };
+      run({ health: { ...d, goals: [...others, g] } }, () => health.saveGoal(supabase(), uid(), g));
+    },
 
     loadPsy: async () => {
       const sb = supabase();

@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { ComingSoon, VidaHeader } from "@/components/vida/vida-ui";
+import { VidaHeader } from "@/components/vida/vida-ui";
+import { HealthGate, SaudeTabs } from "@/components/vida/saude/saude-ui";
+import { SaudeResumo } from "@/components/vida/saude/resumo";
 
 export const metadata: Metadata = { title: "Saúde · StudyMed" };
 
-export default function SaudePage() {
+export default function Page() {
   return (
     <div>
       <VidaHeader section="saude" />
-      <ComingSoon
-        section="saude"
-        items={["Consultas e retornos", "Medicamentos (ativos e encerrados)", "Metas de saúde com progresso", "Pilates: aula com um toque, meta da semana e gráfico", "Bioimpedância: exames, evolução e comparação"]}
-      />
+      <SaudeTabs current="resumo" />
+      <HealthGate>
+        <SaudeResumo />
+      </HealthGate>
     </div>
   );
 }

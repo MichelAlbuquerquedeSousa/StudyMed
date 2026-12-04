@@ -82,6 +82,14 @@ npm run build
   por andamento, pontos pendentes e médias de como cheguei/saí. Não interpreta nem dá diagnóstico.
   Requer `supabase/migrations/0006_psicologia.sql`. Nada fica guardado no aparelho.
 
+## Vida · Saúde
+
+- Bioimpedância digitada (peso, % gordura, massa muscular, % água, gordura visceral, TMB) com
+  comparação com a medição anterior e com metas ("até" / "pelo menos"), gráfico e histórico.
+- Pilates: aulas, contagem por semana (8 semanas), meta semanal e semanas seguidas na meta.
+- Remédios exatamente como anotados (o app não sugere nem altera remédio ou dose) e consultas/
+  exames com retorno. Cálculos em `src/lib/saude.ts`; requer `supabase/migrations/0007_saude.sql`.
+
 ## Etapa 5
 
 - Importar planejamento por texto colado ou PDF com texto: prévia editável, sinais de dados

@@ -93,7 +93,7 @@ export function FinImportar() {
             )}
           </ul>
           {plan.months.length > 0 && (
-            <div className="mt-3 overflow-x-auto">
+            <div className="relative mt-3 overflow-x-auto">
               <table className="w-full min-w-[22rem] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-muted">

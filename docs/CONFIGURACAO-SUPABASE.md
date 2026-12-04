@@ -44,6 +44,11 @@ Rode também [`supabase/migrations/0006_psicologia.sql`](../supabase/migrations/
 Cria as tabelas de sessões, temas, pontos para a próxima sessão e orientações, todas com RLS
 só da sua conta. Enquanto não for rodado, **Vida → Psicologia** mostra um aviso.
 
+### 1g. Vida · Saúde
+Rode também [`supabase/migrations/0007_saude.sql`](../supabase/migrations/0007_saude.sql).
+Cria as tabelas de bioimpedância, metas, pilates, remédios e consultas (RLS só da sua conta).
+Enquanto não for rodado, **Vida → Saúde** mostra um aviso.
+
 ## 2. Criar a sua conta
 
 Como o cadastro público está desativado, a conta é criada pelo painel:

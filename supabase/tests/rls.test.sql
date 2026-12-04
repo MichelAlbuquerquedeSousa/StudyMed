@@ -363,3 +363,50 @@ do $$ begin
   if not exists (select 1 from public.psy_themes) then raise exception 'apagou o tema junto'; end if;
   raise notice 'ok - psicologia: apagar a sessão remove só as marcações de tema dela';
 end $$;
+
+-- ---------------- Vida · Saúde ----------------
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.health_bio (measured_on, weight_kg, body_fat_pct) values ('2026-12-01', 62.4, 27.5);
+insert into public.health_goals (metric, target, direction) values ('body_fat_pct', 25, 'max'), ('pilates_week', 2, 'min');
+insert into public.health_pilates (done_on, minutes, kind) values ('2026-12-02', 50, 'aparelho');
+insert into public.health_meds (name, dose, schedule) values ('Remédio X', '1 comprimido', 'manhã');
+insert into public.health_appointments (at_date, kind, return_on) values ('2026-12-10', 'Endocrinologia', '2027-03-10');
+
+do $$ begin
+  begin insert into public.health_bio (measured_on) values ('2026-12-02'); raise exception 'aceitou medição vazia';
+  exception when check_violation then null; end;
+  begin insert into public.health_bio (measured_on, body_fat_pct) values ('2026-12-02', 95); raise exception 'aceitou gordura 95%%';
+  exception when check_violation then null; end;
+  begin insert into public.health_goals (metric, target, direction) values ('altura', 1, 'max'); raise exception 'aceitou meta desconhecida';
+  exception when check_violation then null; end;
+  begin insert into public.health_pilates (done_on, kind) values ('2026-12-02', 'crossfit'); raise exception 'aceitou tipo inválido';
+  exception when check_violation then null; end;
+  begin insert into public.health_meds (name) values ('  '); raise exception 'aceitou remédio sem nome';
+  exception when check_violation then null; end;
+  raise notice 'ok - saúde: restrições (medição com ao menos um valor, faixas, metas, tipos)';
+end $$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ declare n int; begin
+  select (select count(*) from public.health_bio) + (select count(*) from public.health_goals) + (select count(*) from public.health_pilates)
+       + (select count(*) from public.health_meds) + (select count(*) from public.health_appointments) into n;
+  if n <> 0 then raise exception 'B enxergou % registros de saúde de A', n; end if;
+  update public.health_meds set dose = '10 comprimidos' where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B alterou a dose de A'; end if;
+  delete from public.health_bio where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B apagou medições de A'; end if;
+  begin
+    insert into public.health_meds (user_id, name) values ('11111111-1111-1111-1111-111111111111', 'intruso');
+    raise exception 'B criou remédio em nome de A';
+  exception when insufficient_privilege then null; end;
+  raise notice 'ok - saúde: outra conta não lê, não altera (nem dose), não apaga e não cria em nome de outra';
+end $$;
+
+reset role;
+set role anon;
+do $$ begin
+  begin perform count(*) from public.health_meds; raise exception 'anon leu health_meds';
+  exception when insufficient_privilege then raise notice 'ok - saúde: visitante sem login não acessa nada'; end;
+end $$;

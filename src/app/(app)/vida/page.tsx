@@ -10,7 +10,7 @@ export default function VidaHome() {
       <div className="grid gap-3 md:grid-cols-2">
         <SectionLink section="financas" />
         <SectionLink section="psicologia" />
-        <SectionLink section="saude" badge="em breve" />
+        <SectionLink section="saude" />
         <SectionLink section="emocional" badge="em breve" />
       </div>
       <div className="mt-3">

@@ -443,7 +443,7 @@ function History({ fin, month, onPick }: { fin: FinData; month: string; onPick: 
         )}
       </div>
 
-      <div className="mt-4 overflow-x-auto">
+      <div className="relative mt-4 overflow-x-auto">
         <table className="w-full min-w-[20rem] text-sm">
           <caption className="sr-only">Histórico mensal</caption>
           <thead>
