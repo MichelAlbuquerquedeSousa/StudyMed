@@ -42,6 +42,74 @@
   color-scheme: dark;
 }
 
+/* ---------- Área VIDA: planner digital — fundo claro e frio, uma cor suave por seção ----------
+   Cores "fortes" (ícones, textos de destaque) validadas com contraste ≥ 4,5:1 nos dois temas. */
+:root {
+  --vida-inicio: #44527f;
+  --vida-financas: #3f7a57;
+  --vida-psicologia: #6b54a8;
+  --vida-saude: #2c7281;
+  --vida-emocional: #a5582c;
+  --vida-crise: #a8433f;
+  --vida-inicio-soft: #e3e7f4;
+  --vida-financas-soft: #dcefe2;
+  --vida-psicologia-soft: #e9e3f8;
+  --vida-saude-soft: #d8eef2;
+  --vida-emocional-soft: #fbe6d8;
+  --vida-crise-soft: #f8dedc;
+}
+[data-theme="dark"] {
+  --vida-inicio: #c4cdf0;
+  --vida-financas: #8fd0a8;
+  --vida-psicologia: #c3b3f0;
+  --vida-saude: #8ccfdc;
+  --vida-emocional: #f2b48f;
+  --vida-crise: #f2a7a2;
+  --vida-inicio-soft: #2a3147;
+  --vida-financas-soft: #213a2b;
+  --vida-psicologia-soft: #2f2846;
+  --vida-saude-soft: #1d3a40;
+  --vida-emocional-soft: #432c1f;
+  --vida-crise-soft: #452523;
+}
+[data-area="vida"] {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --border: #e6e9ee;
+  --text: #22262e;
+  --muted: #5f6673;
+  --accent: #44527f;
+  --accent-fg: #ffffff;
+  --accent-soft: #e3e7f4;
+  --chart-data: #44527f;
+  --shadow: 0 1px 2px rgb(34 38 46 / 0.04), 0 6px 20px -10px rgb(34 38 46 / 0.10);
+}
+[data-theme="dark"][data-area="vida"] {
+  --bg: #14161a;
+  --surface: #1b1e24;
+  --surface-2: #23272f;
+  --border: #30353f;
+  --text: #eef0f4;
+  --muted: #a9b0bc;
+  --accent: #c4cdf0;
+  --accent-fg: #1b1e24;
+  --accent-soft: #2f3752;
+  --chart-data: #c4cdf0;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -10px rgb(0 0 0 / 0.5);
+}
+/* Detalhes coloridos da seção: use com style={sectionVar("financas")} */
+.sec-icon {
+  background: var(--sec-soft);
+  color: var(--sec);
+}
+.sec-text {
+  color: var(--sec);
+}
+.sec-bar {
+  background: var(--sec);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
