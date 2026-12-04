@@ -265,3 +265,43 @@ do $$ begin
   if exists (select 1 from public.fin_month_values) then raise exception 'valor órfão'; end if;
   raise notice 'ok - finanças: apagar a conta remove os valores dela';
 end $$;
+
+-- ---------------- Vida · Planejamento de compras ----------------
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.fin_purchases (id, name, price, priority, link, saved, monthly)
+  values ('f2000000-0000-0000-0000-000000000001', 'Estetoscópio', 650, 'alta', 'https://exemplo.com/item', 100, 150);
+do $$ begin
+  begin insert into public.fin_purchases (name, price) values ('x', 0); raise exception 'aceitou preço zero';
+  exception when check_violation then null; end;
+  begin insert into public.fin_purchases (name, price, priority) values ('x', 1, 'urgente'); raise exception 'aceitou prioridade inválida';
+  exception when check_violation then null; end;
+  begin insert into public.fin_purchases (name, price, link) values ('x', 1, 'javascript:alert(1)'); raise exception 'aceitou link perigoso';
+  exception when check_violation then null; end;
+  begin insert into public.fin_purchases (name, price, saved) values ('x', 1, -1); raise exception 'aceitou juntado negativo';
+  exception when check_violation then null; end;
+  raise notice 'ok - compras: restrições (preço, prioridade, link só http/https, valores)';
+end $$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ declare n int; begin
+  select count(*) into n from public.fin_purchases;
+  if n <> 0 then raise exception 'B enxergou compras de A'; end if;
+  update public.fin_purchases set saved = 0 where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B alterou compras de A'; end if;
+  delete from public.fin_purchases where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B apagou compras de A'; end if;
+  begin
+    insert into public.fin_purchases (user_id, name, price) values ('11111111-1111-1111-1111-111111111111', 'x', 1);
+    raise exception 'B criou compra em nome de A';
+  exception when insufficient_privilege then null; end;
+  raise notice 'ok - compras: outra conta não lê, não altera, não apaga e não cria em nome de outra';
+end $$;
+
+reset role;
+set role anon;
+do $$ begin
+  begin perform count(*) from public.fin_purchases; raise exception 'anon leu fin_purchases';
+  exception when insufficient_privilege then raise notice 'ok - compras: visitante sem login não acessa nada'; end;
+end $$;

@@ -3,6 +3,7 @@
  * Valores numeric chegam como texto: convertidos aqui.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Priority, Purchase } from "../compras";
 import { DEFAULT_SETTINGS, type AccountKind, type FinAccount, type FinData, type FinMonth, type FinSettings, type FinValue } from "../financas";
 
 type SB = SupabaseClient;
@@ -15,14 +16,16 @@ function check<T>(res: { data: T; error: { message: string; code?: string } | nu
 }
 const missingTable = (e: { code?: string; message?: string } | null) => Boolean(e && (e.code === "PGRST205" || /schema cache|does not exist/i.test(e.message ?? "")));
 
-export type FinFetch = { ready: false } | { ready: true; data: FinData };
+/** purchases = null enquanto a migração 0005 (compras) não tiver sido rodada. */
+export type FinFetch = { ready: false } | { ready: true; data: FinData; purchases: Purchase[] | null };
 
 export async function fetchFin(sb: SB): Promise<FinFetch> {
-  const [settings, accounts, months, values] = await Promise.all([
+  const [settings, accounts, months, values, purchases] = await Promise.all([
     sb.from("fin_settings").select("reserve_pct,saved_base,saved_since").maybeSingle(),
     sb.from("fin_accounts").select("id,name,kind,position,archived"),
     sb.from("fin_months").select("month,income,reserve_manual,paid_manual,bank_balance"),
     sb.from("fin_month_values").select("account_id,month,amount,paid"),
+    sb.from("fin_purchases").select("id,name,price,priority,link,saved,monthly,notes,bought_on,position"),
   ]);
   if ([settings, accounts, months, values].some((r) => missingTable(r.error))) return { ready: false };
   const s = check(settings) as { reserve_pct: unknown; saved_base: unknown; saved_since: string | null } | null;
@@ -40,6 +43,7 @@ export async function fetchFin(sb: SB): Promise<FinFetch> {
       })),
       values: (check(values) as Record<string, unknown>[]).map((v) => ({ accountId: v.account_id as string, month: v.month as string, amount: num(v.amount), paid: Boolean(v.paid) })),
     },
+    purchases: missingTable(purchases.error) ? null : (check(purchases) as Record<string, unknown>[]).map(purchaseFromRow),
   };
 }
 
@@ -69,4 +73,39 @@ export async function saveMonths(sb: SB, userId: string, list: FinMonth[]) {
 }
 export async function saveValues(sb: SB, userId: string, list: FinValue[]) {
   if (list.length) check(await sb.from("fin_month_values").upsert(list.map((v) => valueRow(userId, v)), { onConflict: "account_id,month" }));
+}
+
+// ---------------- Planejamento de compras ----------------
+
+const purchaseFromRow = (r: Record<string, unknown>): Purchase => ({
+  id: r.id as string,
+  name: r.name as string,
+  price: num(r.price) ?? 0,
+  priority: r.priority as Priority,
+  link: (r.link as string | null) ?? undefined,
+  saved: num(r.saved) ?? 0,
+  monthly: num(r.monthly),
+  notes: (r.notes as string | null) ?? undefined,
+  boughtOn: (r.bought_on as string | null) ?? undefined,
+  position: Number(r.position ?? 0),
+});
+const purchaseRow = (userId: string, p: Purchase) => ({
+  id: p.id,
+  user_id: userId,
+  name: p.name,
+  price: p.price,
+  priority: p.priority,
+  link: p.link ?? null,
+  saved: p.saved,
+  monthly: nul(p.monthly),
+  notes: p.notes ?? null,
+  bought_on: p.boughtOn ?? null,
+  position: p.position,
+});
+
+export async function savePurchase(sb: SB, userId: string, p: Purchase) {
+  check(await sb.from("fin_purchases").upsert(purchaseRow(userId, p)));
+}
+export async function deletePurchase(sb: SB, id: string) {
+  check(await sb.from("fin_purchases").delete().eq("id", id));
 }

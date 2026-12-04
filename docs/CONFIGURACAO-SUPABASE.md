@@ -34,6 +34,11 @@ Rode também [`supabase/migrations/0004_financas.sql`](../supabase/migrations/00
 Cria as tabelas de contas, meses, valores de cada mês e ajustes (% da reserva, dinheiro guardado),
 todas com RLS: só a sua conta lê e grava. Enquanto não for rodado, **Vida → Finanças** mostra um aviso.
 
+### 1e. Vida · Planejamento de compras
+Rode também [`supabase/migrations/0005_compras.sql`](../supabase/migrations/0005_compras.sql).
+Cria a tabela de compras planejadas (com RLS só da sua conta). Enquanto não for rodado, só a aba
+**Compras** mostra um aviso; o Mês livre funciona normalmente.
+
 ## 2. Criar a sua conta
 
 Como o cadastro público está desativado, a conta é criada pelo painel:

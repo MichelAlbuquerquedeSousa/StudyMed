@@ -4,6 +4,7 @@ import { Settings2 } from "lucide-react";
 import { VidaHeader } from "@/components/vida/vida-ui";
 import { FinGate } from "@/components/vida/financas/fin-ui";
 import { MesLivre } from "@/components/vida/financas/mes-livre";
+import { FinTabs } from "@/components/vida/financas/fin-tabs";
 
 export const metadata: Metadata = { title: "Finanças · StudyMed" };
 
@@ -20,6 +21,7 @@ export default function FinancasPage() {
           </Link>
         }
       />
+      <FinTabs current="mes" />
       <FinGate>
         <MesLivre />
       </FinGate>

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { applyImport, copyFromPrevious, type AccountKind, type FinAccount, type FinData, type FinMonth, type FinSettings, type FinValue, type ImportPlan } from "@/lib/financas";
+import type { Purchase } from "@/lib/compras";
 import { supabase } from "@/lib/supabase/client";
 import * as fin from "@/lib/supabase/fin-repo";
 
@@ -41,9 +42,15 @@ export interface VidaState {
   /** Remove: se a conta tem valores lançados, só arquiva (o histórico continua); senão apaga. */
   removeAccount: (id: string) => void;
   runImport: (plan: ImportPlan) => Promise<boolean>;
+
+  // ---------- Planejamento de compras ----------
+  /** null = migração 0005 ainda não rodada. */
+  purchases: Purchase[] | null;
+  savePurchase: (p: Omit<Purchase, "id" | "position"> & { id?: string }) => void;
+  deletePurchase: (id: string) => void;
 }
 
-const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0 };
+const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0, purchases: null as Purchase[] | null };
 
 function finErrorText(message: string): string {
   if (/fetch|network|Failed to fetch|NetworkError|Load failed/i.test(message)) return "Sem conexão. A alteração não foi salva.";
@@ -58,13 +65,13 @@ let reloadQueued = false;
 export const useVida = create<VidaState>()((set, get) => {
   const uid = () => get().userId!;
   /** Mostra a mudança na hora e grava; se falhar, desfaz, avisa e recarrega do servidor. */
-  const mutate = (next: (d: FinData) => FinData, remote: () => Promise<unknown>) => {
-    const before = get().fin;
+  const run = (optimistic: Partial<VidaState>, remote: () => Promise<unknown>) => {
+    const { fin: before, purchases: beforeP } = get();
     if (!before || !get().userId) return;
-    set((s) => ({ fin: next(before), finPending: s.finPending + 1, finError: null }));
+    set((s) => ({ ...optimistic, finPending: s.finPending + 1, finError: null }));
     remote()
       .catch((e: Error) => {
-        set({ fin: before, finError: finErrorText(e.message) });
+        set({ fin: before, purchases: beforeP, finError: finErrorText(e.message) });
         reloadQueued = true;
       })
       .finally(() => {
@@ -74,6 +81,10 @@ export const useVida = create<VidaState>()((set, get) => {
           void get().loadFin();
         }
       });
+  };
+  const mutate = (next: (d: FinData) => FinData, remote: () => Promise<unknown>) => {
+    const d = get().fin;
+    if (d) run({ fin: next(d) }, remote);
   };
   const monthOf = (d: FinData, month: string): FinMonth => d.months.find((m) => m.month === month) ?? { month };
   const withMonth = (d: FinData, m: FinMonth): FinData => ({ ...d, months: [...d.months.filter((x) => x.month !== m.month), m] });
@@ -108,7 +119,7 @@ export const useVida = create<VidaState>()((set, get) => {
           reloadQueued = true;
           return;
         }
-        set(res.ready ? { fin: res.data, finStatus: "ready" } : { fin: null, finStatus: "missing" });
+        set(res.ready ? { fin: res.data, purchases: res.purchases, finStatus: "ready" } : { fin: null, purchases: null, finStatus: "missing" });
       } catch (e) {
         set({ finStatus: get().fin ? "ready" : "error", finError: finErrorText((e as Error).message) });
       }
@@ -200,6 +211,19 @@ export const useVida = create<VidaState>()((set, get) => {
         set((s) => ({ finPending: s.finPending - 1 }));
         void get().loadFin(); // confere com o servidor (inclusive se parte já tiver sido gravada)
       }
+    },
+
+    savePurchase: (data) => {
+      const list = get().purchases;
+      if (!list) return;
+      const old = data.id ? list.find((p) => p.id === data.id) : undefined;
+      const p: Purchase = { ...data, id: old?.id ?? crypto.randomUUID(), position: old?.position ?? list.reduce((m, x) => Math.max(m, x.position + 1), 0) };
+      run({ purchases: [...list.filter((x) => x.id !== p.id), p] }, () => fin.savePurchase(supabase(), uid(), p));
+    },
+    deletePurchase: (id) => {
+      const list = get().purchases;
+      if (!list) return;
+      run({ purchases: list.filter((x) => x.id !== id) }, () => fin.deletePurchase(supabase(), id));
     },
   };
 });

@@ -68,6 +68,10 @@ npm run build
   histórico de 12 meses. Importação da ferramenta antiga e backup no mesmo formato.
 - Cálculos em `src/lib/financas.ts` (testes em `tests/financas.test.ts`). Requer a migração
   `supabase/migrations/0004_financas.sql`. Os dados não ficam guardados no aparelho.
+- **Compras:** preço, prioridade, link, quanto já juntou e quanto separar por mês (ou sugestão =
+  média do livre dos últimos 3 meses, dividida entre os itens sem valor próprio); meses que faltam,
+  mês previsto, "comprei". **Raio-x** sem IA: contas que mais pesam e quanto sobraria reduzindo
+  10/20/50%. Cálculos em `src/lib/compras.ts`; requer `supabase/migrations/0005_compras.sql`.
 
 ## Etapa 5
 
