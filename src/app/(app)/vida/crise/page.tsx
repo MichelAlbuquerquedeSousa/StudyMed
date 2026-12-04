@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Ambulance, Phone } from "lucide-react";
 import { sectionVar } from "@/lib/areas";
-import { ComingSoon, VidaHeader } from "@/components/vida/vida-ui";
+import { VidaHeader } from "@/components/vida/vida-ui";
+import { CrisisPlanView } from "@/components/vida/crise/plano";
 
 export const metadata: Metadata = { title: "Plano de crise · StudyMed" };
 
@@ -29,10 +30,7 @@ export default function CrisePage() {
           </span>
         </a>
       </div>
-      <ComingSoon
-          section="crise"
-          items={["Meu plano escrito com a psicóloga: sinais de alerta e técnicas que funcionam para mim", "Com quem falar e telefones", "Abre mesmo sem internet"]}
-        />
+      <CrisisPlanView />
     </div>
   );
 }

@@ -49,6 +49,11 @@ Rode também [`supabase/migrations/0007_saude.sql`](../supabase/migrations/0007_
 Cria as tabelas de bioimpedância, metas, pilates, remédios e consultas (RLS só da sua conta).
 Enquanto não for rodado, **Vida → Saúde** mostra um aviso.
 
+### 1h. Vida · Emocional e Plano de crise
+Rode também [`supabase/migrations/0008_emocional.sql`](../supabase/migrations/0008_emocional.sql).
+Cria os registros emocionais e o plano de crise (RLS só da sua conta). Enquanto não for rodado,
+**Vida → Emocional** e **Plano de crise** mostram um aviso (os telefones do CVV e do SAMU aparecem sempre).
+
 ## 2. Criar a sua conta
 
 Como o cadastro público está desativado, a conta é criada pelo painel:

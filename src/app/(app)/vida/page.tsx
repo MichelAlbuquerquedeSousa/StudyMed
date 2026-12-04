@@ -11,7 +11,7 @@ export default function VidaHome() {
         <SectionLink section="financas" />
         <SectionLink section="psicologia" />
         <SectionLink section="saude" />
-        <SectionLink section="emocional" badge="em breve" />
+        <SectionLink section="emocional" />
       </div>
       <div className="mt-3">
         <SectionLink section="crise" />

@@ -8,7 +8,7 @@ const env = Object.fromEntries(
 );
 const url = env.NEXT_PUBLIC_SUPABASE_URL;
 const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const tables = ["items", "item_occurrences", "exams", "exam_topics", "user_settings", "import_batches", "semesters", "disciplines", "assessments", "google_connections", "drive_folders", "material_links", "fin_settings", "fin_accounts", "fin_months", "fin_month_values", "fin_purchases", "psy_themes", "psy_sessions", "psy_session_themes", "psy_points", "psy_guidance", "health_bio", "health_goals", "health_pilates", "health_meds", "health_appointments"];
+const tables = ["items", "item_occurrences", "exams", "exam_topics", "user_settings", "import_batches", "semesters", "disciplines", "assessments", "google_connections", "drive_folders", "material_links", "fin_settings", "fin_accounts", "fin_months", "fin_month_values", "fin_purchases", "psy_themes", "psy_sessions", "psy_session_themes", "psy_points", "psy_guidance", "health_bio", "health_goals", "health_pilates", "health_meds", "health_appointments", "emo_checkins", "crisis_plan"];
 let ok = true;
 
 const settings = await (await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })).json();

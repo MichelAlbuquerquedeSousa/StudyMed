@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { ComingSoon, VidaHeader } from "@/components/vida/vida-ui";
+import { VidaHeader } from "@/components/vida/vida-ui";
+import { EmoGate, EmoTabs } from "@/components/vida/emocional/emo-ui";
+import { Registrar } from "@/components/vida/emocional/registrar";
 
 export const metadata: Metadata = { title: "Emocional · StudyMed" };
 
-export default function EmocionalPage() {
+export default function Page() {
   return (
     <div>
       <VidaHeader section="emocional" />
-      <ComingSoon
-        section="emocional"
-        items={["Registro do dia em menos de 30 segundos", "Humor, ansiedade, energia, sono, pilates, gatilhos e o que ajudou", "Gráficos da semana e do mês", "Padrões calculados (ex.: ansiedade × horas de sono)"]}
-      />
+      <EmoTabs current="registrar" />
+      <EmoGate>
+        <Registrar />
+      </EmoGate>
     </div>
   );
 }

@@ -410,3 +410,44 @@ do $$ begin
   begin perform count(*) from public.health_meds; raise exception 'anon leu health_meds';
   exception when insufficient_privilege then raise notice 'ok - saúde: visitante sem login não acessa nada'; end;
 end $$;
+
+-- ---------------- Vida · Emocional e Plano de crise ----------------
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.emo_checkins (logged_on, mood, anxiety, sleep_hours, emotions) values ('2026-12-03', 2, 7, 5.5, '{ansiosa,cansada}');
+insert into public.crisis_plan (warning_signs, contacts) values ('["não consigo dormir"]', '[{"name": "Mãe", "phone": "85999990000"}]');
+
+do $$ begin
+  begin insert into public.emo_checkins (logged_on) values ('2026-12-03'); raise exception 'aceitou registro vazio';
+  exception when check_violation then null; end;
+  begin insert into public.emo_checkins (logged_on, anxiety) values ('2026-12-03', 11); raise exception 'aceitou ansiedade 11';
+  exception when check_violation then null; end;
+  begin insert into public.emo_checkins (logged_on, emotions) values ('2026-12-03', '{inventada}'); raise exception 'aceitou emoção fora da lista';
+  exception when check_violation then null; end;
+  begin update public.crisis_plan set coping = '"texto"'; raise exception 'aceitou lista que não é array';
+  exception when check_violation then null; end;
+  raise notice 'ok - emocional: restrições (registro com conteúdo, faixas, emoções da lista, plano em listas)';
+end $$;
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ declare n int; begin
+  select (select count(*) from public.emo_checkins) + (select count(*) from public.crisis_plan) into n;
+  if n <> 0 then raise exception 'B enxergou % registros emocionais/plano de A', n; end if;
+  update public.crisis_plan set contacts = '[]' where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B alterou o plano de crise de A'; end if;
+  delete from public.emo_checkins where true; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'B apagou registros de A'; end if;
+  begin
+    insert into public.crisis_plan (user_id) values ('11111111-1111-1111-1111-111111111111');
+    raise exception 'B criou plano em nome de A';
+  exception when insufficient_privilege or unique_violation then null; end;
+  raise notice 'ok - emocional: outra conta não lê, não altera, não apaga e não cria em nome de outra';
+end $$;
+
+reset role;
+set role anon;
+do $$ begin
+  begin perform count(*) from public.crisis_plan; raise exception 'anon leu crisis_plan';
+  exception when insufficient_privilege then raise notice 'ok - emocional: visitante sem login não acessa nada'; end;
+end $$;

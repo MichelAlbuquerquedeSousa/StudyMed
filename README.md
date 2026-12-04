@@ -90,6 +90,18 @@ npm run build
 - Remédios exatamente como anotados (o app não sugere nem altera remédio ou dose) e consultas/
   exames com retorno. Cálculos em `src/lib/saude.ts`; requer `supabase/migrations/0007_saude.sql`.
 
+## Vida · Emocional e Plano de crise
+
+- Registro rápido (tudo opcional): humor, ansiedade 0–10, energia, sono (horas e qualidade),
+  emoções de uma lista, o que influenciou e notas. Histórico por dia, com edição.
+- Padrões só com estatística (`src/lib/emocional.ts`): médias semanais, ansiedade com <6 h × ≥7 h
+  de sono, humor por dia da semana e emoções mais marcadas; cada comparação exige 5 registros por
+  grupo. Sem IA, sem diagnóstico, sem sugestão de tratamento.
+- Registro com humor 1 ou ansiedade ≥ 8 mostra, com calma, o atalho do Plano de crise e do CVV 188.
+- Plano de crise em 7 partes, com botões de ligar e CVV/SAMU fixos no topo. Só o plano fica copiado
+  no aparelho para abrir sem internet (apagado ao sair da conta); registros emocionais nunca.
+  Requer `supabase/migrations/0008_emocional.sql`.
+
 ## Etapa 5
 
 - Importar planejamento por texto colado ou PDF com texto: prévia editável, sinais de dados

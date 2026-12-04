@@ -10,6 +10,8 @@ import * as health from "@/lib/supabase/health-repo";
 import type { Goal, GoalMetric, HealthData } from "@/lib/saude";
 import { todayInTZ } from "@/lib/time";
 import * as fin from "@/lib/supabase/fin-repo";
+import * as emoRepo from "@/lib/supabase/emo-repo";
+import type { Checkin, CrisisPlan } from "@/lib/emocional";
 
 /**
  * Estado da área VIDA (finanças, psicologia, saúde, emocional).
@@ -19,7 +21,7 @@ import * as fin from "@/lib/supabase/fin-repo";
  * Supabase (protegidos por RLS) e somem ao fechar o app ou sair da conta.
  * Única exceção, aprovada pela usuária: o Plano de crise (ver crisisCache) para abrir sem internet.
  *
- * As seções acrescentam seus dados aqui nas etapas seguintes.
+ * Registros emocionais seguem a mesma regra: nunca vão para o aparelho.
  */
 export type FinStatus = "idle" | "loading" | "ready" | "missing" | "error";
 type MonthField = Exclude<keyof FinMonth, "month">;
@@ -78,9 +80,23 @@ export interface VidaState {
   saveHealth: <K extends health.HealthKind>(kind: K, item: Omit<HealthData[K][number], "id"> & { id?: string }) => void;
   deleteHealth: (kind: health.HealthKind, id: string) => void;
   setGoal: (metric: GoalMetric, goal: Omit<Goal, "metric"> | null) => void;
+
+  // ---------- Emocional ----------
+  emo: Checkin[] | null;
+  emoStatus: FinStatus;
+  loadEmo: () => Promise<void>;
+  /** Cria (sem id) ou atualiza um registro; devolve o registro salvo. */
+  saveCheckin: (c: Omit<Checkin, "id"> & { id?: string }) => Checkin | null;
+  deleteCheckin: (id: string) => void;
+
+  // ---------- Plano de crise ----------
+  crisis: CrisisPlan | null;
+  crisisStatus: FinStatus;
+  loadCrisis: () => Promise<void>;
+  savePlan: (p: CrisisPlan) => void;
 }
 
-const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0, purchases: null as Purchase[] | null, psy: null as PsyData | null, psyStatus: "idle" as FinStatus, health: null as HealthData | null, healthStatus: "idle" as FinStatus };
+const initial = { userId: null, fin: null, finStatus: "idle" as FinStatus, finError: null, finPending: 0, purchases: null as Purchase[] | null, psy: null as PsyData | null, psyStatus: "idle" as FinStatus, health: null as HealthData | null, healthStatus: "idle" as FinStatus, emo: null as Checkin[] | null, emoStatus: "idle" as FinStatus, crisis: null as CrisisPlan | null, crisisStatus: "idle" as FinStatus };
 
 function finErrorText(message: string): string {
   if (/fetch|network|Failed to fetch|NetworkError|Load failed/i.test(message)) return "Sem conexão. A alteração não foi salva.";
@@ -96,12 +112,12 @@ export const useVida = create<VidaState>()((set, get) => {
   const uid = () => get().userId!;
   /** Mostra a mudança na hora e grava; se falhar, desfaz, avisa e recarrega do servidor. */
   const run = (optimistic: Partial<VidaState>, remote: () => Promise<unknown>) => {
-    const { fin: before, purchases: beforeP, psy: beforePsy, health: beforeH } = get();
+    const { fin: before, purchases: beforeP, psy: beforePsy, health: beforeH, emo: beforeE, crisis: beforeC } = get();
     if (!get().userId) return;
     set((s) => ({ ...optimistic, finPending: s.finPending + 1, finError: null }));
     remote()
       .catch((e: Error) => {
-        set({ fin: before, purchases: beforeP, psy: beforePsy, health: beforeH, finError: finErrorText(e.message) });
+        set({ fin: before, purchases: beforeP, psy: beforePsy, health: beforeH, emo: beforeE, crisis: beforeC, finError: finErrorText(e.message) });
         reloadQueued = true;
       })
       .finally(() => {
@@ -111,6 +127,8 @@ export const useVida = create<VidaState>()((set, get) => {
           if (get().fin) void get().loadFin();
           if (get().psy) void get().loadPsy();
           if (get().health) void get().loadHealth();
+          if (get().emo) void get().loadEmo();
+          if (get().crisis) void get().loadCrisis();
         }
       });
   };
@@ -183,6 +201,78 @@ export const useVida = create<VidaState>()((set, get) => {
       if (!goal) return run({ health: { ...d, goals: others } }, () => health.deleteGoal(supabase(), metric));
       const g = { ...goal, metric };
       run({ health: { ...d, goals: [...others, g] } }, () => health.saveGoal(supabase(), uid(), g));
+    },
+
+    loadEmo: async () => {
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      const user = data.session?.user;
+      if (!user) return set({ ...initial });
+      if (get().userId !== user.id) set({ ...initial, userId: user.id });
+      if (get().finPending > 0) {
+        reloadQueued = true;
+        return;
+      }
+      if (!get().emo) set({ emoStatus: "loading" });
+      try {
+        const res = await emoRepo.fetchCheckins(sb);
+        if (get().finPending > 0) {
+          reloadQueued = true;
+          return;
+        }
+        set(res ? { emo: res, emoStatus: "ready" } : { emo: null, emoStatus: "missing" });
+      } catch (e) {
+        set({ emoStatus: get().emo ? "ready" : "error", finError: finErrorText((e as Error).message) });
+      }
+    },
+    saveCheckin: (data) => {
+      const list = get().emo;
+      if (!list) return null;
+      const old = data.id ? list.find((x) => x.id === data.id) : undefined;
+      const c: Checkin = { ...data, id: old?.id ?? crypto.randomUUID(), emotions: [...new Set(data.emotions)] };
+      run({ emo: upsertIn(list, [c]) }, () => emoRepo.saveCheckin(supabase(), uid(), c));
+      return c;
+    },
+    deleteCheckin: (id) => {
+      const list = get().emo;
+      if (list) run({ emo: list.filter((x) => x.id !== id) }, () => emoRepo.deleteCheckin(supabase(), id));
+    },
+
+    loadCrisis: async () => {
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      const user = data.session?.user;
+      if (!user) return set({ ...initial });
+      if (get().userId !== user.id) set({ ...initial, userId: user.id });
+      if (get().finPending > 0) {
+        reloadQueued = true;
+        return;
+      }
+      if (!get().crisis) set({ crisisStatus: "loading" });
+      try {
+        const res = await emoRepo.fetchPlan(sb);
+        if (get().finPending > 0) {
+          reloadQueued = true;
+          return;
+        }
+        if (res) crisisCache.write({ userId: user.id, plan: res } satisfies CrisisCopy);
+        set(res ? { crisis: res, crisisStatus: "ready" } : { crisis: null, crisisStatus: "missing" });
+      } catch {
+        // sem internet: a tela usa a cópia do aparelho (crisisCache), sem mostrar erro de gravação
+        set({ crisisStatus: get().crisis ? "ready" : "error" });
+      }
+    },
+    savePlan: (plan) => {
+      if (!get().crisis) return;
+      const userId = uid();
+      run({ crisis: plan }, async () => {
+        const updatedAt = (await emoRepo.savePlan(supabase(), userId, plan)) ?? new Date().toISOString();
+        const saved = { ...plan, updatedAt };
+        if (get().userId === userId) {
+          set({ crisis: saved });
+          crisisCache.write({ userId, plan: saved } satisfies CrisisCopy);
+        }
+      });
     },
 
     loadPsy: async () => {
@@ -402,6 +492,10 @@ export const useVida = create<VidaState>()((set, get) => {
 
 /** Cópia local SOMENTE do Plano de crise (abre sem internet). Apagada ao sair da conta. */
 export const CRISIS_KEY = "studymed-plano-crise-v1";
+export interface CrisisCopy {
+  userId: string;
+  plan: CrisisPlan;
+}
 export const crisisCache = {
   read<T>(): T | null {
     try {
